@@ -17,11 +17,13 @@ type DeviceFormData = {
   vendor: string;
   model: string;
   location: string;
+  cloudProvider: string;
 };
 
 const defaultFormData: DeviceFormData = {
   name: "", ipAddress: "", type: "firewall", protocol: "ssh", port: "22",
-  username: "", password: "", vendor: "Palo Alto Networks", model: "", location: ""
+  username: "", password: "", vendor: "Palo Alto Networks", model: "", location: "",
+  cloudProvider: "On-Premises",
 };
 
 export default function Devices() {
@@ -238,7 +240,57 @@ function DeviceFormFields({ formData, setFormData }: { formData: DeviceFormData;
         </select>
       </div>
       <div><label className="text-xs font-mono text-primary mb-1 block">MODEL</label><Input value={formData.model} onChange={e=>setFormData(f=>({...f, model: e.target.value}))} placeholder="ASA 5516-X, SRX300..." /></div>
-      <div className="md:col-span-2"><label className="text-xs font-mono text-primary mb-1 block">LOCATION</label><Input value={formData.location} onChange={e=>setFormData(f=>({...f, location: e.target.value}))} placeholder="DC1-Rack-12A" /></div>
+      <div>
+        <label className="text-xs font-mono text-primary mb-1 block">CLOUD / DEPLOYMENT</label>
+        <select className="flex h-10 w-full rounded-md border border-border bg-input px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" value={formData.cloudProvider} onChange={e=>setFormData(f=>({...f, cloudProvider: e.target.value}))}>
+          <optgroup label="On-Premises">
+            <option value="On-Premises">On-Premises</option>
+          </optgroup>
+          <optgroup label="Public Cloud — Americas">
+            <option value="Amazon Web Services (AWS)">Amazon Web Services (AWS)</option>
+            <option value="Microsoft Azure">Microsoft Azure</option>
+            <option value="Google Cloud Platform (GCP)">Google Cloud Platform (GCP)</option>
+            <option value="Oracle Cloud Infrastructure (OCI)">Oracle Cloud Infrastructure (OCI)</option>
+            <option value="IBM Cloud">IBM Cloud</option>
+          </optgroup>
+          <optgroup label="Public Cloud — Asia-Pacific">
+            <option value="Alibaba Cloud">Alibaba Cloud</option>
+            <option value="Huawei Cloud">Huawei Cloud</option>
+            <option value="Tencent Cloud">Tencent Cloud</option>
+            <option value="Baidu AI Cloud">Baidu AI Cloud</option>
+            <option value="NTT Cloud (Japan)">NTT Cloud (Japan)</option>
+            <option value="Naver Cloud (Korea)">Naver Cloud (Korea)</option>
+          </optgroup>
+          <optgroup label="Public Cloud — EMEA">
+            <option value="OVHcloud">OVHcloud</option>
+            <option value="Deutsche Telekom (OTC)">Deutsche Telekom (OTC)</option>
+            <option value="SAP Business Technology Platform">SAP Business Technology Platform</option>
+            <option value="Hetzner Cloud">Hetzner Cloud</option>
+          </optgroup>
+          <optgroup label="Developer / Edge Cloud">
+            <option value="DigitalOcean">DigitalOcean</option>
+            <option value="Linode (Akamai Cloud)">Linode (Akamai Cloud)</option>
+            <option value="Vultr">Vultr</option>
+            <option value="Cloudflare">Cloudflare</option>
+            <option value="Fastly">Fastly</option>
+          </optgroup>
+          <optgroup label="Enterprise / Private Cloud">
+            <option value="VMware Cloud">VMware Cloud</option>
+            <option value="Equinix Metal">Equinix Metal</option>
+            <option value="Rackspace">Rackspace</option>
+            <option value="Nutanix Cloud">Nutanix Cloud</option>
+            <option value="Red Hat OpenShift / Hybrid">Red Hat OpenShift / Hybrid</option>
+          </optgroup>
+          <optgroup label="Telecoms / Carrier Cloud">
+            <option value="AT&T Synaptic Cloud">AT&T Synaptic Cloud</option>
+            <option value="Verizon Edge Compute">Verizon Edge Compute</option>
+            <option value="AWS Outposts">AWS Outposts</option>
+            <option value="Azure Arc">Azure Arc</option>
+            <option value="GCP Anthos">GCP Anthos</option>
+          </optgroup>
+        </select>
+      </div>
+      <div className="md:col-span-2"><label className="text-xs font-mono text-primary mb-1 block">LOCATION</label><Input value={formData.location} onChange={e=>setFormData(f=>({...f, location: e.target.value}))} placeholder="DC1-Rack-12A / us-east-1 / westeurope" /></div>
     </div>
   );
 }
@@ -263,7 +315,8 @@ function AddDeviceForm({ onClose }: { onClose: () => void }) {
           vendor: formData.vendor || undefined,
           model: formData.model || undefined,
           location: formData.location || undefined,
-        }
+          cloudProvider: formData.cloudProvider || undefined,
+        } as any
       });
       queryClient.invalidateQueries({ queryKey: ['/api/devices'] });
       onClose();
@@ -305,6 +358,7 @@ function EditDeviceForm({ device, onClose }: { device: Device; onClose: () => vo
     vendor: device.vendor ?? "Palo Alto Networks",
     model: device.model ?? "",
     location: device.location ?? "",
+    cloudProvider: (device as any).cloudProvider ?? "On-Premises",
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -323,7 +377,8 @@ function EditDeviceForm({ device, onClose }: { device: Device; onClose: () => vo
           vendor: formData.vendor || undefined,
           model: formData.model || undefined,
           location: formData.location || undefined,
-        }
+          cloudProvider: formData.cloudProvider || undefined,
+        } as any
       });
       queryClient.invalidateQueries({ queryKey: ['/api/devices'] });
       onClose();

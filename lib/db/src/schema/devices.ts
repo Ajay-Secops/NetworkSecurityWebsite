@@ -27,6 +27,7 @@ export const devicesTable = pgTable("devices", {
   model: text("model"),
   location: text("location"),
   notes: text("notes"),
+  cloudProvider: text("cloud_provider"),
   status: deviceStatusEnum("status").notNull().default("unknown"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

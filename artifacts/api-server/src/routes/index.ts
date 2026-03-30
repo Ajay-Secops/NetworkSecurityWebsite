@@ -3,6 +3,7 @@ import healthRouter from "./health";
 import authRouter from "./auth";
 import openaiRouter from "./openai";
 import devicesRouter from "./devices";
+import automationRouter from "./automation";
 
 const router: IRouter = Router();
 
@@ -10,5 +11,6 @@ router.use(healthRouter);
 router.use(authRouter);
 router.use(openaiRouter);
 router.use(devicesRouter);
+router.use(automationRouter);
 
 export default router;

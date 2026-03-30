@@ -40,11 +40,13 @@ router.post("/devices", async (req, res) => {
     return;
   }
   const { password, ...data } = parsed.data;
+  const cloudProvider = typeof req.body.cloudProvider === "string" ? req.body.cloudProvider : null;
   const [device] = await db
     .insert(devicesTable)
     .values({
       ...data,
       password: password ?? null,
+      cloudProvider,
     })
     .returning();
   res.status(201).json(sanitizeDevice(device));
@@ -83,9 +85,11 @@ router.put("/devices/:id", async (req, res) => {
     return;
   }
   const { password, ...safeUpdate } = bodyParsed.data;
+  const cloudProvider = typeof req.body.cloudProvider === "string" ? req.body.cloudProvider : undefined;
   const updateValues: Partial<Device> & { updatedAt: Date } = {
     ...safeUpdate,
     updatedAt: new Date(),
+    ...(cloudProvider !== undefined ? { cloudProvider } : {}),
   };
   if (password !== undefined) {
     updateValues.password = password ?? null;

@@ -12,6 +12,7 @@ import Devices from "@/pages/Devices";
 import DeviceDetail from "@/pages/DeviceDetail";
 import AiChat from "@/pages/AiChat";
 import CommandHistory from "@/pages/CommandHistory";
+import Automation from "@/pages/Automation";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -47,6 +48,7 @@ function Router() {
       <Route path="/" component={() => <ProtectedRoute component={Dashboard} />} />
       <Route path="/devices" component={() => <ProtectedRoute component={Devices} />} />
       <Route path="/devices/:id" component={() => <ProtectedRoute component={DeviceDetail} />} />
+      <Route path="/automation" component={() => <ProtectedRoute component={Automation} />} />
       <Route path="/ai-agent" component={() => <ProtectedRoute component={AiChat} />} />
       <Route path="/commands" component={() => <ProtectedRoute component={CommandHistory} />} />
       <Route component={NotFound} />

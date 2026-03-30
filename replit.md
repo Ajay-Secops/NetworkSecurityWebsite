@@ -1,6 +1,6 @@
 # NOC AI Agent Platform
 
-A full-stack Network Operations Center (NOC) AI Agent Platform where NOC engineers can log in, manage network security devices, and interact with an AI agent for configuration, troubleshooting, and monitoring.
+A full-stack Network Operations Center (NOC) AI Agent Platform where NOC engineers can log in, manage network security devices (on-premises and cloud), interact with an AI agent, and run automated playbooks for configuration, troubleshooting, and monitoring.
 
 ## Architecture
 
