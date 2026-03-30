@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { conversations as conversationsTable, messages as messagesTable, devicesTable } from "@workspace/db";
+import { conversations as conversationsTable, messages as messagesTable, devicesTable, deviceCommandsTable } from "@workspace/db";
 import { eq, desc, and } from "drizzle-orm";
 import {
   CreateOpenaiConversationBody,
@@ -12,10 +12,58 @@ import {
 } from "@workspace/api-zod";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { requireAuth } from "../middlewares/requireAuth";
+import { simulateDeviceCommand } from "../lib/deviceSimulator";
+import type { Device } from "@workspace/db";
 
 const router: IRouter = Router();
 
 router.use("/openai", requireAuth);
+
+const KNOWN_COMMANDS = [
+  "show version", "show interfaces", "show ip route", "show running-config",
+  "show cpu", "show memory", "show log", "ping", "traceroute",
+  "show interface", "show ip", "show access-list", "show arp",
+];
+
+function extractCommandFromMessage(content: string): string | null {
+  const lower = content.toLowerCase();
+
+  for (const cmd of KNOWN_COMMANDS) {
+    const patterns = [
+      new RegExp(`run\\s+["'\`]?(${escapeRegex(cmd)}[^"'\`\\n]*)["'\`]?`, "i"),
+      new RegExp(`execute\\s+["'\`]?(${escapeRegex(cmd)}[^"'\`\\n]*)["'\`]?`, "i"),
+      new RegExp(`["'\`](${escapeRegex(cmd)}[^"'\`\\n]*)["'\`]`, "i"),
+      new RegExp(`^(${escapeRegex(cmd)}[^\\n]*)$`, "im"),
+    ];
+    for (const pattern of patterns) {
+      const match = content.match(pattern);
+      if (match) {
+        return (match[1] ?? match[0]).trim();
+      }
+    }
+  }
+
+  const cmdPattern = /(?:run|execute|issue|send|try|use)\s+(?:the\s+)?(?:command\s+)?["'\`]?([a-z][a-z0-9\s\-\/\.]+)["'\`]?/i;
+  const match = content.match(cmdPattern);
+  if (match?.[1]) {
+    const cmd = match[1].trim();
+    if (cmd.length > 3 && cmd.length < 60) return cmd;
+  }
+
+  return null;
+}
+
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+interface ExecutedCommand {
+  deviceId: number;
+  deviceName: string;
+  command: string;
+  output: string;
+  executedAt: string;
+}
 
 router.get("/openai/conversations", async (req, res) => {
   const userId = req.user!.id;
@@ -134,14 +182,52 @@ router.post("/openai/conversations/:id/messages", async (req, res) => {
     .orderBy(messagesTable.createdAt)
     .limit(20);
 
+  let device: Device | null = null;
   let deviceContext = "";
   if (bodyParsed.data.deviceId) {
-    const [device] = await db
+    const [d] = await db
       .select()
       .from(devicesTable)
       .where(eq(devicesTable.id, bodyParsed.data.deviceId));
-    if (device) {
-      deviceContext = `\n\nCurrent device context: ${device.name} (${device.type}) at ${device.ipAddress}:${device.port} via ${device.protocol}. Vendor: ${device.vendor ?? "unknown"}, Model: ${device.model ?? "unknown"}, Status: ${device.status}.`;
+    if (d) {
+      device = d;
+      deviceContext = `\n\nActive device context: ${d.name} (${d.type}) at ${d.ipAddress}:${d.port} via ${d.protocol}. Vendor: ${d.vendor ?? "unknown"}, Model: ${d.model ?? "unknown"}, Location: ${d.location ?? "unknown"}, Status: ${d.status}.`;
+    }
+  }
+
+  const executedBy = req.user!.firstName
+    ? `${req.user!.firstName} ${req.user!.lastName ?? ""}`.trim()
+    : "NOC Agent";
+
+  const userContent = bodyParsed.data.content;
+
+  const executedCommands: ExecutedCommand[] = [];
+  let commandOutputContext = "";
+
+  if (device) {
+    const cmdStr = extractCommandFromMessage(userContent);
+    if (cmdStr) {
+      const output = simulateDeviceCommand(device, cmdStr);
+      const [savedCmd] = await db
+        .insert(deviceCommandsTable)
+        .values({
+          deviceId: device.id,
+          command: cmdStr,
+          output,
+          exitCode: 0,
+          executedBy,
+        })
+        .returning();
+
+      executedCommands.push({
+        deviceId: device.id,
+        deviceName: device.name,
+        command: cmdStr,
+        output,
+        executedAt: savedCmd.executedAt.toISOString(),
+      });
+
+      commandOutputContext = `\n\n=== LIVE COMMAND EXECUTION ===\nDevice: ${device.name} (${device.ipAddress})\nCommand: ${cmdStr}\n\`\`\`\n${output}\n\`\`\`\n=== END OUTPUT ===\n\nPlease analyze this output and provide your assessment.`;
     }
   }
 
@@ -163,23 +249,32 @@ When responding:
 - Format command outputs or configurations in code blocks
 - Proactively identify potential issues or security concerns
 - Provide actionable recommendations
-- If asked to run a command, explain what the command does and interpret its output${deviceContext}`;
+- If asked to run a command, the command output is injected into the context — analyze it and explain what you see
+- When command output is provided, focus on interpreting the actual results${deviceContext}`;
 
   await db.insert(messagesTable).values({
     conversationId: conv.id,
     role: "user",
-    content: bodyParsed.data.content,
+    content: userContent,
   });
+
+  const enrichedUserContent = commandOutputContext
+    ? `${userContent}${commandOutputContext}`
+    : userContent;
 
   const chatMessages = [
     { role: "system" as const, content: systemPrompt },
     ...priorMessages.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
-    { role: "user" as const, content: bodyParsed.data.content },
+    { role: "user" as const, content: enrichedUserContent },
   ];
 
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
+
+  if (executedCommands.length > 0) {
+    res.write(`data: ${JSON.stringify({ executedCommands })}\n\n`);
+  }
 
   let fullResponse = "";
 

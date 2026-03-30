@@ -1,17 +1,19 @@
 import { useState, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { getListOpenaiMessagesQueryKey, getGetOpenaiConversationQueryKey } from "@workspace/api-client-react";
+import { getListOpenaiMessagesQueryKey, getGetOpenaiConversationQueryKey, getListDeviceCommandsQueryKey } from "@workspace/api-client-react";
 
-export type StreamMessage = {
-  id: string | number;
-  role: "user" | "assistant";
-  content: string;
-  createdAt: string;
+export type ExecutedCommand = {
+  deviceId: number;
+  deviceName: string;
+  command: string;
+  output: string;
+  executedAt: string;
 };
 
 export function useAiStream(conversationId: number) {
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamedContent, setStreamedContent] = useState("");
+  const [lastExecutedCommands, setLastExecutedCommands] = useState<ExecutedCommand[]>([]);
   const queryClient = useQueryClient();
 
   const sendMessage = useCallback(async (content: string, deviceId?: number) => {
@@ -19,6 +21,9 @@ export function useAiStream(conversationId: number) {
 
     setIsStreaming(true);
     setStreamedContent("");
+    setLastExecutedCommands([]);
+
+    const executedDeviceIds = new Set<number>();
 
     try {
       const response = await fetch(`/api/openai/conversations/${conversationId}/messages`, {
@@ -51,6 +56,11 @@ export function useAiStream(conversationId: number) {
               if (data.done) {
                 break;
               }
+              if (data.executedCommands) {
+                const cmds = data.executedCommands as ExecutedCommand[];
+                setLastExecutedCommands(cmds);
+                cmds.forEach((cmd) => executedDeviceIds.add(cmd.deviceId));
+              }
               if (data.content) {
                 fullContent += data.content;
                 setStreamedContent(fullContent);
@@ -68,6 +78,12 @@ export function useAiStream(conversationId: number) {
       await queryClient.invalidateQueries({
         queryKey: getListOpenaiMessagesQueryKey(conversationId)
       });
+
+      for (const devId of executedDeviceIds) {
+        await queryClient.invalidateQueries({
+          queryKey: getListDeviceCommandsQueryKey(devId)
+        });
+      }
       
     } catch (error) {
       console.error("Streaming error:", error);
@@ -77,5 +93,5 @@ export function useAiStream(conversationId: number) {
     }
   }, [conversationId, queryClient]);
 
-  return { sendMessage, isStreaming, streamedContent };
+  return { sendMessage, isStreaming, streamedContent, lastExecutedCommands };
 }
