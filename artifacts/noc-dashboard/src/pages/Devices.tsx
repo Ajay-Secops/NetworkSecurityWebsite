@@ -21,7 +21,7 @@ type DeviceFormData = {
 
 const defaultFormData: DeviceFormData = {
   name: "", ipAddress: "", type: "firewall", protocol: "ssh", port: "22",
-  username: "", password: "", vendor: "", model: "", location: ""
+  username: "", password: "", vendor: "Palo Alto Networks", model: "", location: ""
 };
 
 export default function Devices() {
@@ -183,7 +183,6 @@ function DeviceFormFields({ formData, setFormData }: { formData: DeviceFormData;
       <div>
         <label className="text-xs font-mono text-primary mb-1 block">VENDOR</label>
         <select className="flex h-10 w-full rounded-md border border-border bg-input px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" value={formData.vendor} onChange={e=>setFormData(f=>({...f, vendor: e.target.value}))}>
-          <option value="">-- Select Vendor --</option>
           <optgroup label="Firewall / NGFW">
             <option value="Palo Alto Networks">Palo Alto Networks</option>
             <option value="Fortinet">Fortinet</option>
@@ -303,7 +302,7 @@ function EditDeviceForm({ device, onClose }: { device: Device; onClose: () => vo
     port: String(device.port),
     username: device.username ?? "",
     password: "",
-    vendor: device.vendor ?? "",
+    vendor: device.vendor ?? "Palo Alto Networks",
     model: device.model ?? "",
     location: device.location ?? "",
   });
