@@ -217,7 +217,7 @@ function AddDeviceForm({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden mb-6">
+    <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }} className="mb-6">
       <Card className="p-6 border-primary/50 shadow-[0_0_30px_rgba(0,255,255,0.1)]">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-display font-bold">INITIALIZE NEW DEVICE NODE</h3>
@@ -277,7 +277,7 @@ function EditDeviceForm({ device, onClose }: { device: Device; onClose: () => vo
   };
 
   return (
-    <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden mb-6">
+    <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }} className="mb-6">
       <Card className="p-6 border-yellow-500/50 shadow-[0_0_30px_rgba(255,200,0,0.1)]">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-display font-bold text-yellow-400">MODIFY DEVICE: <span className="text-foreground">{device.name}</span></h3>
