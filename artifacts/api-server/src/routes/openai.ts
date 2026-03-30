@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { conversations as conversationsTable, messages as messagesTable, devicesTable } from "@workspace/db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and } from "drizzle-orm";
 import {
   CreateOpenaiConversationBody,
   SendOpenaiMessageBody,
@@ -11,15 +11,20 @@ import {
   SendOpenaiMessageParams,
 } from "@workspace/api-zod";
 import { openai } from "@workspace/integrations-openai-ai-server";
+import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
 
+router.use("/openai", requireAuth);
+
 router.get("/openai/conversations", async (req, res) => {
-  const conversations = await db
+  const userId = req.user!.id;
+  const convs = await db
     .select()
     .from(conversationsTable)
+    .where(eq(conversationsTable.userId, userId))
     .orderBy(desc(conversationsTable.createdAt));
-  res.json(conversations);
+  res.json(convs);
 });
 
 router.post("/openai/conversations", async (req, res) => {
@@ -28,7 +33,11 @@ router.post("/openai/conversations", async (req, res) => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [conv] = await db.insert(conversationsTable).values({ title: parsed.data.title }).returning();
+  const userId = req.user!.id;
+  const [conv] = await db
+    .insert(conversationsTable)
+    .values({ title: parsed.data.title, userId })
+    .returning();
   res.status(201).json(conv);
 });
 
@@ -38,7 +47,11 @@ router.get("/openai/conversations/:id", async (req, res) => {
     res.status(400).json({ error: "Invalid conversation ID" });
     return;
   }
-  const [conv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, parsed.data.id));
+  const userId = req.user!.id;
+  const [conv] = await db
+    .select()
+    .from(conversationsTable)
+    .where(and(eq(conversationsTable.id, parsed.data.id), eq(conversationsTable.userId, userId)));
   if (!conv) {
     res.status(404).json({ error: "Conversation not found" });
     return;
@@ -57,9 +70,10 @@ router.delete("/openai/conversations/:id", async (req, res) => {
     res.status(400).json({ error: "Invalid conversation ID" });
     return;
   }
+  const userId = req.user!.id;
   const [deleted] = await db
     .delete(conversationsTable)
-    .where(eq(conversationsTable.id, parsed.data.id))
+    .where(and(eq(conversationsTable.id, parsed.data.id), eq(conversationsTable.userId, userId)))
     .returning();
   if (!deleted) {
     res.status(404).json({ error: "Conversation not found" });
@@ -74,10 +88,19 @@ router.get("/openai/conversations/:id/messages", async (req, res) => {
     res.status(400).json({ error: "Invalid conversation ID" });
     return;
   }
+  const userId = req.user!.id;
+  const [conv] = await db
+    .select()
+    .from(conversationsTable)
+    .where(and(eq(conversationsTable.id, parsed.data.id), eq(conversationsTable.userId, userId)));
+  if (!conv) {
+    res.status(404).json({ error: "Conversation not found" });
+    return;
+  }
   const msgs = await db
     .select()
     .from(messagesTable)
-    .where(eq(messagesTable.conversationId, parsed.data.id))
+    .where(eq(messagesTable.conversationId, conv.id))
     .orderBy(messagesTable.createdAt);
   res.json(msgs);
 });
@@ -94,10 +117,11 @@ router.post("/openai/conversations/:id/messages", async (req, res) => {
     return;
   }
 
+  const userId = req.user!.id;
   const [conv] = await db
     .select()
     .from(conversationsTable)
-    .where(eq(conversationsTable.id, paramsParsed.data.id));
+    .where(and(eq(conversationsTable.id, paramsParsed.data.id), eq(conversationsTable.userId, userId)));
   if (!conv) {
     res.status(404).json({ error: "Conversation not found" });
     return;

@@ -13,8 +13,11 @@ import {
   GetDeviceStatusParams,
 } from "@workspace/api-zod";
 import { simulateDeviceCommand, simulateDeviceStatus } from "../lib/deviceSimulator";
+import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
+
+router.use("/devices", requireAuth);
 
 router.get("/devices", async (req, res) => {
   const devices = await db.select().from(devicesTable).orderBy(desc(devicesTable.createdAt));

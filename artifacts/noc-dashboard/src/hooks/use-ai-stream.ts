@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { getListOpenaiMessagesQueryKey } from "@workspace/api-client-react";
+import { getListOpenaiMessagesQueryKey, getGetOpenaiConversationQueryKey } from "@workspace/api-client-react";
 
 export type StreamMessage = {
   id: string | number;
@@ -62,8 +62,10 @@ export function useAiStream(conversationId: number) {
         }
       }
 
-      // Invalidate messages query to fetch the finalized DB records
-      queryClient.invalidateQueries({
+      await queryClient.invalidateQueries({
+        queryKey: getGetOpenaiConversationQueryKey(conversationId)
+      });
+      await queryClient.invalidateQueries({
         queryKey: getListOpenaiMessagesQueryKey(conversationId)
       });
       

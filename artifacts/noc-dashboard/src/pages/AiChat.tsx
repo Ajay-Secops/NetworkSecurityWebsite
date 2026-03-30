@@ -19,6 +19,7 @@ export default function AiChat() {
   const [activeId, setActiveId] = useState<number | null>(null);
   const [input, setInput] = useState("");
   const [selectedDevice, setSelectedDevice] = useState<number | undefined>(undefined);
+  const [optimisticUserMsg, setOptimisticUserMsg] = useState<string | null>(null);
   
   const { data: activeConvo, isLoading: loadingConvo } = useGetOpenaiConversation(activeId || 0, { query: { enabled: !!activeId } });
   const { sendMessage, isStreaming, streamedContent } = useAiStream(activeId || 0);
@@ -33,7 +34,7 @@ export default function AiChat() {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [activeConvo?.messages, streamedContent]);
+  }, [activeConvo?.messages, streamedContent, optimisticUserMsg]);
 
   const handleCreate = async () => {
     const res = await createConvo.mutateAsync({ data: { title: "New Diagnostic Session" } });
@@ -46,8 +47,12 @@ export default function AiChat() {
     if (!input.trim() || isStreaming) return;
     const msg = input;
     setInput("");
+    setOptimisticUserMsg(msg);
     await sendMessage(msg, selectedDevice);
+    setOptimisticUserMsg(null);
   };
+
+  const messages = activeConvo?.messages ?? [];
 
   return (
     <div className="h-[calc(100vh-6rem)] flex gap-4">
@@ -110,7 +115,7 @@ export default function AiChat() {
             <div className="h-full flex items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>
           ) : (
             <>
-              {activeConvo?.messages.map((msg) => (
+              {messages.map((msg) => (
                 <div key={msg.id} className={cn("flex w-full", msg.role === 'user' ? "justify-end" : "justify-start")}>
                   <div className={cn(
                     "max-w-[80%] rounded-xl p-4 font-mono text-sm",
@@ -130,14 +135,32 @@ export default function AiChat() {
                 </div>
               ))}
               
-              {/* Streaming message optimistic UI */}
-              {isStreaming && streamedContent && (
+              {/* Optimistic user message while streaming */}
+              {optimisticUserMsg && (
+                <div className="flex w-full justify-end">
+                  <div className="max-w-[80%] rounded-xl p-4 font-mono text-sm bg-primary/20 border border-primary/30 text-primary-foreground ml-12">
+                    <div className="text-[10px] opacity-50 mb-2 uppercase tracking-wider">OPERATOR • NOW</div>
+                    <div className="whitespace-pre-wrap">{optimisticUserMsg}</div>
+                  </div>
+                </div>
+              )}
+
+              {/* Streaming AI response */}
+              {isStreaming && (
                 <div className="flex w-full justify-start">
                   <div className="max-w-[80%] rounded-xl p-4 font-mono text-sm bg-secondary/50 border border-primary/50 text-foreground mr-12 shadow-[0_0_15px_rgba(0,255,255,0.1)]">
                     <div className="text-[10px] text-primary mb-2 uppercase tracking-wider animate-pulse">SYSTEM COMPUTING...</div>
-                    <div className="prose prose-invert prose-sm max-w-none prose-pre:bg-black/50 prose-pre:border prose-pre:border-border">
-                      <ReactMarkdown>{streamedContent}</ReactMarkdown>
-                    </div>
+                    {streamedContent ? (
+                      <div className="prose prose-invert prose-sm max-w-none prose-pre:bg-black/50 prose-pre:border prose-pre:border-border">
+                        <ReactMarkdown>{streamedContent}</ReactMarkdown>
+                      </div>
+                    ) : (
+                      <div className="flex gap-1 items-center">
+                        <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: '0ms' }} />
+                        <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: '150ms' }} />
+                        <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: '300ms' }} />
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
