@@ -180,7 +180,64 @@ function DeviceFormFields({ formData, setFormData }: { formData: DeviceFormData;
       </div>
       <div><label className="text-xs font-mono text-primary mb-1 block">USERNAME</label><Input value={formData.username} onChange={e=>setFormData(f=>({...f, username: e.target.value}))} /></div>
       <div><label className="text-xs font-mono text-primary mb-1 block">PASSWORD / TOKEN</label><Input type="password" value={formData.password} onChange={e=>setFormData(f=>({...f, password: e.target.value}))} placeholder="Leave blank to keep current" /></div>
-      <div><label className="text-xs font-mono text-primary mb-1 block">VENDOR</label><Input value={formData.vendor} onChange={e=>setFormData(f=>({...f, vendor: e.target.value}))} placeholder="Cisco, Juniper, Palo Alto..." /></div>
+      <div>
+        <label className="text-xs font-mono text-primary mb-1 block">VENDOR</label>
+        <select className="flex h-10 w-full rounded-md border border-border bg-input px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" value={formData.vendor} onChange={e=>setFormData(f=>({...f, vendor: e.target.value}))}>
+          <option value="">-- Select Vendor --</option>
+          <optgroup label="Firewall / NGFW">
+            <option value="Palo Alto Networks">Palo Alto Networks</option>
+            <option value="Fortinet">Fortinet</option>
+            <option value="Check Point">Check Point</option>
+            <option value="Cisco">Cisco</option>
+            <option value="Juniper Networks">Juniper Networks</option>
+            <option value="SonicWall">SonicWall</option>
+            <option value="WatchGuard">WatchGuard</option>
+            <option value="Sophos">Sophos</option>
+            <option value="Barracuda Networks">Barracuda Networks</option>
+            <option value="Stormshield">Stormshield</option>
+          </optgroup>
+          <optgroup label="Router / Switching">
+            <option value="Cisco">Cisco</option>
+            <option value="Juniper Networks">Juniper Networks</option>
+            <option value="Arista Networks">Arista Networks</option>
+            <option value="HPE / Aruba">HPE / Aruba</option>
+            <option value="Extreme Networks">Extreme Networks</option>
+            <option value="MikroTik">MikroTik</option>
+            <option value="Ubiquiti">Ubiquiti</option>
+            <option value="Huawei">Huawei</option>
+            <option value="Nokia">Nokia</option>
+            <option value="Netgear">Netgear</option>
+          </optgroup>
+          <optgroup label="Load Balancer / ADC">
+            <option value="F5 Networks">F5 Networks</option>
+            <option value="Citrix (NetScaler)">Citrix (NetScaler)</option>
+            <option value="A10 Networks">A10 Networks</option>
+            <option value="Radware">Radware</option>
+            <option value="Kemp Technologies">Kemp Technologies</option>
+            <option value="HAProxy">HAProxy</option>
+          </optgroup>
+          <optgroup label="IDS / IPS">
+            <option value="Snort / Cisco Firepower">Snort / Cisco Firepower</option>
+            <option value="Suricata">Suricata</option>
+            <option value="Palo Alto Networks">Palo Alto Networks</option>
+            <option value="Trend Micro TippingPoint">Trend Micro TippingPoint</option>
+            <option value="IBM QRadar">IBM QRadar</option>
+            <option value="McAfee / Trellix">McAfee / Trellix</option>
+          </optgroup>
+          <optgroup label="Wireless / Access Point">
+            <option value="Cisco Meraki">Cisco Meraki</option>
+            <option value="HPE / Aruba">HPE / Aruba</option>
+            <option value="Ubiquiti UniFi">Ubiquiti UniFi</option>
+            <option value="Ruckus (CommScope)">Ruckus (CommScope)</option>
+            <option value="Fortinet FortiAP">Fortinet FortiAP</option>
+            <option value="Extreme Networks">Extreme Networks</option>
+          </optgroup>
+          <optgroup label="Other">
+            <option value="Generic">Generic</option>
+            <option value="Other">Other</option>
+          </optgroup>
+        </select>
+      </div>
       <div><label className="text-xs font-mono text-primary mb-1 block">MODEL</label><Input value={formData.model} onChange={e=>setFormData(f=>({...f, model: e.target.value}))} placeholder="ASA 5516-X, SRX300..." /></div>
       <div className="md:col-span-2"><label className="text-xs font-mono text-primary mb-1 block">LOCATION</label><Input value={formData.location} onChange={e=>setFormData(f=>({...f, location: e.target.value}))} placeholder="DC1-Rack-12A" /></div>
     </div>
