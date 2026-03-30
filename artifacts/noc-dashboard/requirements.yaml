@@ -1,0 +1,15 @@
+packages:
+  "recharts": "For dashboard metrics and device status charts"
+  "date-fns": "For formatting timestamps"
+  "framer-motion": "For premium page transitions and micro-interactions"
+  "react-markdown": "For rendering AI agent responses"
+  "clsx": "For conditional class names"
+  "tailwind-merge": "For merging tailwind classes safely"
+  "lucide-react": "For UI icons"
+
+images: []
+
+notes:
+  - The API hooks are imported from `@workspace/api-client-react` as requested.
+  - Auth is handled via `@workspace/replit-auth-web`.
+  - SSE streaming for AI chat uses native fetch and ReadableStream.

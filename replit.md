@@ -1,96 +1,132 @@
-# Workspace
+# NOC AI Agent Platform
 
-## Overview
+A full-stack Network Operations Center (NOC) AI Agent Platform where NOC engineers can log in, manage network security devices, and interact with an AI agent for configuration, troubleshooting, and monitoring.
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+## Architecture
 
-## Stack
+### Monorepo Structure (pnpm workspaces)
 
-- **Monorepo tool**: pnpm workspaces
-- **Node.js version**: 24
-- **Package manager**: pnpm
-- **TypeScript version**: 5.9
-- **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
-
-## Structure
-
-```text
-artifacts-monorepo/
-├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
-├── lib/                    # Shared libraries
-│   ├── api-spec/           # OpenAPI spec + Orval codegen config
-│   ├── api-client-react/   # Generated React Query hooks
-│   ├── api-zod/            # Generated Zod schemas from OpenAPI
-│   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
-├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
+```
+artifacts/
+  api-server/       # Express API backend (port 8080)
+  noc-dashboard/    # React + Vite frontend (dynamic port via PORT env)
+  mockup-sandbox/   # Vite component preview server (port 8081)
+lib/
+  api-spec/         # OpenAPI YAML specification
+  api-zod/          # Generated Zod schemas (from OpenAPI spec)
+  api-client-react/ # Generated React Query hooks (from OpenAPI spec)
+  db/               # Drizzle ORM + PostgreSQL schema
+  replit-auth-web/  # Replit OIDC auth hooks (useAuth, login, logout)
+  integrations-openai-ai-server/ # OpenAI integration wrapper
 ```
 
-## TypeScript & Composite Projects
+### Frontend (noc-dashboard)
+- **React + Vite** with TypeScript
+- **Tailwind CSS v4** with dark NOC theme (deep slate + cyan accents)
+- **Wouter** for routing
+- **@tanstack/react-query** for server state
+- **framer-motion** for animations
+- **Recharts** for dashboard charts
+- **react-markdown** for AI message rendering
+- **Replit Auth (OIDC)** via `@workspace/replit-auth-web`
+- Custom `useAiStream` hook for SSE streaming from AI chat
 
-Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references. This means:
+### Backend (api-server)
+- **Express.js** with TypeScript, bundled via esbuild
+- **Drizzle ORM** with PostgreSQL
+- **Replit Auth** with session management (cookie-based)
+- **OpenAI** streaming chat via Replit's AI integration (`gpt-4o`)
+- Device command simulation (realistic CLI responses)
 
-- **Always typecheck from the root** — run `pnpm run typecheck` (which runs `tsc --build --emitDeclarationOnly`). This builds the full dependency graph so that cross-package imports resolve correctly. Running `tsc` inside a single package will fail if its dependencies haven't been built yet.
-- **`emitDeclarationOnly`** — we only emit `.d.ts` files during typecheck; actual JS bundling is handled by esbuild/tsx/vite...etc, not `tsc`.
-- **Project references** — when package A depends on package B, A's `tsconfig.json` must list B in its `references` array. `tsc --build` uses this to determine build order and skip up-to-date packages.
+### Database Schema
+- `users` - Replit OIDC user records
+- `sessions` - Session storage for auth
+- `devices` - Network devices inventory (type/protocol/status enums)
+- `device_commands` - Command execution history per device
+- `conversations` - AI chat conversation sessions
+- `messages` - Individual AI chat messages
 
-## Root Scripts
+## API Endpoints
 
-- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
-- `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | /api/auth/user | Current authenticated user |
+| GET | /api/login | Initiate OIDC login |
+| GET | /api/callback | OIDC callback handler |
+| GET | /api/logout | Logout |
+| GET | /api/devices | List all devices |
+| POST | /api/devices | Create device |
+| GET | /api/devices/:id | Get device details |
+| PUT | /api/devices/:id | Update device |
+| DELETE | /api/devices/:id | Delete device |
+| GET | /api/devices/:id/status | Get simulated device status |
+| GET | /api/devices/:id/commands | List command history |
+| POST | /api/devices/:id/commands | Run a CLI command (simulated) |
+| GET | /api/openai/conversations | List AI conversations |
+| POST | /api/openai/conversations | Create conversation |
+| GET | /api/openai/conversations/:id | Get conversation + messages |
+| DELETE | /api/openai/conversations/:id | Delete conversation |
+| GET | /api/openai/conversations/:id/messages | List messages |
+| POST | /api/openai/conversations/:id/messages | Send message (SSE streaming) |
 
-## Packages
+## Features
 
-### `artifacts/api-server` (`@workspace/api-server`)
+### Authentication
+- Replit OIDC single-sign-on
+- Session management with database-backed sessions
+- Protected routes redirect to login
 
-Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
+### Device Inventory
+- Device types: firewall, router, switch, access_point, load_balancer, ids_ips, other
+- Protocols: ssh, telnet, api, snmp
+- Status: online, offline, unknown
+- Full CRUD with search/filter
+- 8 pre-seeded devices for demonstration
 
-- Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
-- `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
+### Device Details & CLI Terminal
+- Simulated CLI command execution
+- Realistic responses for: show version, show interfaces, show ip route, show cpu, show memory, ping, traceroute
+- Command history per device
 
-### `lib/db` (`@workspace/db`)
+### AI NOC Operator
+- Streaming chat powered by OpenAI gpt-4o
+- NOC-specialized system prompt with network engineering expertise
+- Device context injection (select a device to give AI context)
+- Multiple conversation sessions
+- Markdown rendering for AI responses
 
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
+### Dashboard
+- Real-time device status overview
+- Device distribution chart
+- Attention required panel (offline/unknown devices)
 
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
+## Design
 
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
+- **Theme**: Dark NOC aesthetic — deep slate background, cyan (#00CCCC) accents
+- **Fonts**: Inter (sans), Rajdhani (display/headings), JetBrains Mono (mono/terminal)
+- **Custom utilities**: `glass-panel`, `glow-border`, `terminal-text`, `terminal-panel`
+- **Animations**: Framer Motion page transitions, pulsing status indicators
 
-### `lib/api-spec` (`@workspace/api-spec`)
+## Development
 
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
+```bash
+# Install dependencies
+pnpm install
 
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
+# Push database schema
+pnpm --filter @workspace/db run push
 
-Run codegen: `pnpm --filter @workspace/api-spec run codegen`
+# Start all workflows (in Replit, run button starts all)
+# API server: artifacts/api-server/
+# Frontend: artifacts/noc-dashboard/
+```
 
-### `lib/api-zod` (`@workspace/api-zod`)
+## Environment Variables
 
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
-
-### `lib/api-client-react` (`@workspace/api-client-react`)
-
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
-
-### `scripts` (`@workspace/scripts`)
-
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+- `DATABASE_URL` - PostgreSQL connection string (auto-provisioned)
+- `AI_INTEGRATIONS_OPENAI_BASE_URL` - OpenAI proxy base URL (auto via Replit AI integration)
+- `AI_INTEGRATIONS_OPENAI_API_KEY` - OpenAI proxy API key (auto via Replit AI integration)
+- `REPL_ID` - Replit ID (auto)
+- `ISSUER_URL` - OIDC issuer (defaults to https://replit.com/oidc)
+- `PORT` - Port for each artifact (auto-assigned)
+- `BASE_PATH` - Base path for Vite (auto-assigned)
