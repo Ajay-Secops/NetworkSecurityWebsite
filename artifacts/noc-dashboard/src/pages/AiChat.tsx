@@ -21,7 +21,7 @@ export default function AiChat() {
   const [selectedDevice, setSelectedDevice] = useState<number | undefined>(undefined);
   const [optimisticUserMsg, setOptimisticUserMsg] = useState<string | null>(null);
   
-  const { data: activeConvo, isLoading: loadingConvo } = useGetOpenaiConversation(activeId || 0, { query: { enabled: !!activeId } });
+  const { data: activeConvo, isLoading: loadingConvo } = useGetOpenaiConversation(activeId || 0, { query: { enabled: !!activeId, queryKey: ["openai", "conversation", activeId] as const } });
   const { sendMessage, isStreaming, streamedContent } = useAiStream(activeId || 0);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);

@@ -1,10 +1,28 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { useListDevices, useCreateDevice, useDeleteDevice, type CreateDeviceBodyType, type CreateDeviceBodyProtocol } from "@workspace/api-client-react";
+import { useListDevices, useCreateDevice, useDeleteDevice, useUpdateDevice, type CreateDeviceBodyType, type CreateDeviceBodyProtocol, type Device } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, Button, Input, Badge } from "@/components/ui";
-import { Server, Plus, Search, Trash2, Edit, ChevronRight, RefreshCw } from "lucide-react";
+import { Server, Plus, Search, Trash2, Edit, ChevronRight, RefreshCw, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+
+type DeviceFormData = {
+  name: string;
+  ipAddress: string;
+  type: CreateDeviceBodyType;
+  protocol: CreateDeviceBodyProtocol;
+  port: string;
+  username: string;
+  password: string;
+  vendor: string;
+  model: string;
+  location: string;
+};
+
+const defaultFormData: DeviceFormData = {
+  name: "", ipAddress: "", type: "firewall", protocol: "ssh", port: "22",
+  username: "", password: "", vendor: "", model: "", location: ""
+};
 
 export default function Devices() {
   const { data: devices = [], isLoading } = useListDevices();
@@ -12,6 +30,7 @@ export default function Devices() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
+  const [editDevice, setEditDevice] = useState<Device | null>(null);
 
   const filteredDevices = devices.filter(d => 
     d.name.toLowerCase().includes(search.toLowerCase()) || 
@@ -25,6 +44,11 @@ export default function Devices() {
     }
   };
 
+  const handleEditClick = (device: Device) => {
+    setShowAdd(false);
+    setEditDevice(device);
+  };
+
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
@@ -34,13 +58,20 @@ export default function Devices() {
           </h1>
           <p className="text-muted-foreground font-mono text-sm mt-1">Manage network security infrastructure</p>
         </div>
-        <Button onClick={() => setShowAdd(!showAdd)}>
+        <Button onClick={() => { setShowAdd(!showAdd); setEditDevice(null); }}>
           <Plus size={16} className="mr-2" /> ADD DEVICE
         </Button>
       </div>
 
       <AnimatePresence>
         {showAdd && <AddDeviceForm onClose={() => setShowAdd(false)} />}
+        {editDevice && (
+          <EditDeviceForm 
+            key={editDevice.id}
+            device={editDevice} 
+            onClose={() => setEditDevice(null)} 
+          />
+        )}
       </AnimatePresence>
 
       <Card className="glow-border overflow-hidden flex flex-col">
@@ -100,6 +131,7 @@ export default function Devices() {
                         <Link href={`/devices/${device.id}`}>
                           <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:text-primary"><ChevronRight size={16}/></Button>
                         </Link>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" onClick={() => handleEditClick(device)}><Edit size={16}/></Button>
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => handleDelete(device.id)}><Trash2 size={16}/></Button>
                       </div>
                     </td>
@@ -114,22 +146,72 @@ export default function Devices() {
   );
 }
 
+function DeviceFormFields({ formData, setFormData }: { formData: DeviceFormData; setFormData: React.Dispatch<React.SetStateAction<DeviceFormData>> }) {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div><label className="text-xs font-mono text-primary mb-1 block">NODE NAME</label><Input required value={formData.name} onChange={e=>setFormData(f=>({...f, name: e.target.value}))} placeholder="fw-edge-01" /></div>
+      <div><label className="text-xs font-mono text-primary mb-1 block">IP ADDRESS</label><Input required value={formData.ipAddress} onChange={e=>setFormData(f=>({...f, ipAddress: e.target.value}))} placeholder="10.0.0.1" /></div>
+      <div>
+        <label className="text-xs font-mono text-primary mb-1 block">DEVICE TYPE</label>
+        <select className="flex h-10 w-full rounded-md border border-border bg-input px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" value={formData.type} onChange={e=>setFormData(f=>({...f, type: e.target.value as CreateDeviceBodyType}))}>
+          <option value="firewall">Firewall</option>
+          <option value="router">Router</option>
+          <option value="switch">Switch</option>
+          <option value="load_balancer">Load Balancer</option>
+          <option value="access_point">Access Point</option>
+          <option value="ids_ips">IDS/IPS</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div className="flex gap-2">
+        <div className="flex-1">
+          <label className="text-xs font-mono text-primary mb-1 block">PROTOCOL</label>
+          <select className="flex h-10 w-full rounded-md border border-border bg-input px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" value={formData.protocol} onChange={e=>setFormData(f=>({...f, protocol: e.target.value as CreateDeviceBodyProtocol}))}>
+            <option value="ssh">SSH</option>
+            <option value="api">API</option>
+            <option value="telnet">Telnet</option>
+            <option value="snmp">SNMP</option>
+          </select>
+        </div>
+        <div className="w-24">
+          <label className="text-xs font-mono text-primary mb-1 block">PORT</label>
+          <Input required type="number" value={formData.port} onChange={e=>setFormData(f=>({...f, port: e.target.value}))} />
+        </div>
+      </div>
+      <div><label className="text-xs font-mono text-primary mb-1 block">USERNAME</label><Input value={formData.username} onChange={e=>setFormData(f=>({...f, username: e.target.value}))} /></div>
+      <div><label className="text-xs font-mono text-primary mb-1 block">PASSWORD / TOKEN</label><Input type="password" value={formData.password} onChange={e=>setFormData(f=>({...f, password: e.target.value}))} placeholder="Leave blank to keep current" /></div>
+      <div><label className="text-xs font-mono text-primary mb-1 block">VENDOR</label><Input value={formData.vendor} onChange={e=>setFormData(f=>({...f, vendor: e.target.value}))} placeholder="Cisco, Juniper, Palo Alto..." /></div>
+      <div><label className="text-xs font-mono text-primary mb-1 block">MODEL</label><Input value={formData.model} onChange={e=>setFormData(f=>({...f, model: e.target.value}))} placeholder="ASA 5516-X, SRX300..." /></div>
+      <div className="md:col-span-2"><label className="text-xs font-mono text-primary mb-1 block">LOCATION</label><Input value={formData.location} onChange={e=>setFormData(f=>({...f, location: e.target.value}))} placeholder="DC1-Rack-12A" /></div>
+    </div>
+  );
+}
+
 function AddDeviceForm({ onClose }: { onClose: () => void }) {
   const createMutation = useCreateDevice();
   const queryClient = useQueryClient();
-  const [formData, setFormData] = useState({
-    name: "", ipAddress: "", type: "firewall" as CreateDeviceBodyType, protocol: "ssh" as CreateDeviceBodyProtocol, port: "22", username: "", password: ""
-  });
+  const [formData, setFormData] = useState<DeviceFormData>(defaultFormData);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       await createMutation.mutateAsync({
-        data: { ...formData, port: parseInt(formData.port) }
+        data: {
+          name: formData.name,
+          ipAddress: formData.ipAddress,
+          type: formData.type,
+          protocol: formData.protocol,
+          port: parseInt(formData.port),
+          username: formData.username || undefined,
+          password: formData.password || undefined,
+          vendor: formData.vendor || undefined,
+          model: formData.model || undefined,
+          location: formData.location || undefined,
+        }
       });
       queryClient.invalidateQueries({ queryKey: ['/api/devices'] });
       onClose();
-    } catch (e) {
+    } catch {
       alert("Failed to create device");
     }
   };
@@ -137,39 +219,75 @@ function AddDeviceForm({ onClose }: { onClose: () => void }) {
   return (
     <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden mb-6">
       <Card className="p-6 border-primary/50 shadow-[0_0_30px_rgba(0,255,255,0.1)]">
-        <h3 className="text-lg font-display font-bold mb-4">INITIALIZE NEW DEVICE NODE</h3>
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div><label className="text-xs font-mono text-primary mb-1 block">NODE NAME</label><Input required value={formData.name} onChange={e=>setFormData({...formData, name: e.target.value})} placeholder="fw-edge-01" /></div>
-          <div><label className="text-xs font-mono text-primary mb-1 block">IP ADDRESS</label><Input required value={formData.ipAddress} onChange={e=>setFormData({...formData, ipAddress: e.target.value})} placeholder="10.0.0.1" /></div>
-          <div>
-            <label className="text-xs font-mono text-primary mb-1 block">DEVICE TYPE</label>
-            <select className="flex h-10 w-full rounded-md border border-border bg-input px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" value={formData.type} onChange={e=>setFormData({...formData, type: e.target.value as CreateDeviceBodyType})}>
-              <option value="firewall">Firewall</option>
-              <option value="router">Router</option>
-              <option value="switch">Switch</option>
-              <option value="load_balancer">Load Balancer</option>
-            </select>
-          </div>
-          <div className="flex gap-2">
-            <div className="flex-1">
-              <label className="text-xs font-mono text-primary mb-1 block">PROTOCOL</label>
-              <select className="flex h-10 w-full rounded-md border border-border bg-input px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" value={formData.protocol} onChange={e=>setFormData({...formData, protocol: e.target.value as CreateDeviceBodyProtocol})}>
-                <option value="ssh">SSH</option>
-                <option value="api">API</option>
-                <option value="telnet">Telnet</option>
-              </select>
-            </div>
-            <div className="w-24">
-              <label className="text-xs font-mono text-primary mb-1 block">PORT</label>
-              <Input required type="number" value={formData.port} onChange={e=>setFormData({...formData, port: e.target.value})} />
-            </div>
-          </div>
-          <div><label className="text-xs font-mono text-primary mb-1 block">USERNAME</label><Input value={formData.username} onChange={e=>setFormData({...formData, username: e.target.value})} /></div>
-          <div><label className="text-xs font-mono text-primary mb-1 block">PASSWORD / TOKEN</label><Input type="password" value={formData.password} onChange={e=>setFormData({...formData, password: e.target.value})} /></div>
-          
-          <div className="col-span-1 md:col-span-2 flex justify-end gap-3 mt-2">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-display font-bold">INITIALIZE NEW DEVICE NODE</h3>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onClose}><X size={16}/></Button>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <DeviceFormFields formData={formData} setFormData={setFormData} />
+          <div className="flex justify-end gap-3 mt-2">
             <Button type="button" variant="ghost" onClick={onClose}>CANCEL</Button>
             <Button type="submit" isLoading={createMutation.isPending}>INITIALIZE</Button>
+          </div>
+        </form>
+      </Card>
+    </motion.div>
+  );
+}
+
+function EditDeviceForm({ device, onClose }: { device: Device; onClose: () => void }) {
+  const updateMutation = useUpdateDevice();
+  const queryClient = useQueryClient();
+  const [formData, setFormData] = useState<DeviceFormData>({
+    name: device.name,
+    ipAddress: device.ipAddress,
+    type: device.type as CreateDeviceBodyType,
+    protocol: device.protocol as CreateDeviceBodyProtocol,
+    port: String(device.port),
+    username: device.username ?? "",
+    password: "",
+    vendor: device.vendor ?? "",
+    model: device.model ?? "",
+    location: device.location ?? "",
+  });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await updateMutation.mutateAsync({
+        id: device.id,
+        data: {
+          name: formData.name,
+          ipAddress: formData.ipAddress,
+          type: formData.type,
+          protocol: formData.protocol,
+          port: parseInt(formData.port),
+          username: formData.username || undefined,
+          ...(formData.password ? { password: formData.password } : {}),
+          vendor: formData.vendor || undefined,
+          model: formData.model || undefined,
+          location: formData.location || undefined,
+        }
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/devices'] });
+      onClose();
+    } catch {
+      alert("Failed to update device");
+    }
+  };
+
+  return (
+    <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden mb-6">
+      <Card className="p-6 border-yellow-500/50 shadow-[0_0_30px_rgba(255,200,0,0.1)]">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-display font-bold text-yellow-400">MODIFY DEVICE: <span className="text-foreground">{device.name}</span></h3>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onClose}><X size={16}/></Button>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <DeviceFormFields formData={formData} setFormData={setFormData} />
+          <div className="flex justify-end gap-3 mt-2">
+            <Button type="button" variant="ghost" onClick={onClose}>CANCEL</Button>
+            <Button type="submit" className="border-yellow-500/50 hover:bg-yellow-500/20" isLoading={updateMutation.isPending}>UPDATE DEVICE</Button>
           </div>
         </form>
       </Card>

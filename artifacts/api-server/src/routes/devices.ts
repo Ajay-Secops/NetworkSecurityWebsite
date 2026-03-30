@@ -14,14 +14,23 @@ import {
 } from "@workspace/api-zod";
 import { simulateDeviceCommand, simulateDeviceStatus } from "../lib/deviceSimulator";
 import { requireAuth } from "../middlewares/requireAuth";
+import type { Device, DeviceCommand } from "@workspace/db";
 
 const router: IRouter = Router();
 
 router.use("/devices", requireAuth);
 
+type SafeDevice = Omit<Device, "password">;
+type DeviceWithHistory = SafeDevice & { recentCommands: DeviceCommand[] };
+
+function sanitizeDevice(device: Device): SafeDevice {
+  const { password: _password, ...safe } = device;
+  return safe;
+}
+
 router.get("/devices", async (req, res) => {
   const devices = await db.select().from(devicesTable).orderBy(desc(devicesTable.createdAt));
-  res.json(devices);
+  res.json(devices.map(sanitizeDevice));
 });
 
 router.post("/devices", async (req, res) => {
@@ -38,7 +47,7 @@ router.post("/devices", async (req, res) => {
       password: password ?? null,
     })
     .returning();
-  res.status(201).json(device);
+  res.status(201).json(sanitizeDevice(device));
 });
 
 router.get("/devices/:id", async (req, res) => {
@@ -58,7 +67,8 @@ router.get("/devices/:id", async (req, res) => {
     .where(eq(deviceCommandsTable.deviceId, device.id))
     .orderBy(desc(deviceCommandsTable.executedAt))
     .limit(20);
-  res.json({ ...device, recentCommands });
+  const result: DeviceWithHistory = { ...sanitizeDevice(device), recentCommands };
+  res.json(result);
 });
 
 router.put("/devices/:id", async (req, res) => {
@@ -72,16 +82,24 @@ router.put("/devices/:id", async (req, res) => {
     res.status(400).json({ error: bodyParsed.error.message });
     return;
   }
+  const { password, ...safeUpdate } = bodyParsed.data;
+  const updateValues: Partial<Device> & { updatedAt: Date } = {
+    ...safeUpdate,
+    updatedAt: new Date(),
+  };
+  if (password !== undefined) {
+    updateValues.password = password ?? null;
+  }
   const [updated] = await db
     .update(devicesTable)
-    .set({ ...bodyParsed.data, updatedAt: new Date() })
+    .set(updateValues)
     .where(eq(devicesTable.id, parsed.data.id))
     .returning();
   if (!updated) {
     res.status(404).json({ error: "Device not found" });
     return;
   }
-  res.json(updated);
+  res.json(sanitizeDevice(updated));
 });
 
 router.delete("/devices/:id", async (req, res) => {
@@ -130,7 +148,9 @@ router.post("/devices/:id/commands", async (req, res) => {
     return;
   }
   const output = simulateDeviceCommand(device, bodyParsed.data.command);
-  const executedBy = req.isAuthenticated() ? `${req.user.firstName ?? "NOC"} ${req.user.lastName ?? "Agent"}`.trim() : "anonymous";
+  const executedBy = req.isAuthenticated()
+    ? `${req.user.firstName ?? "NOC"} ${req.user.lastName ?? "Agent"}`.trim()
+    : "anonymous";
   const [cmd] = await db
     .insert(deviceCommandsTable)
     .values({
