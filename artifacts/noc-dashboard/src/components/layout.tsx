@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   Activity, Server, MessageSquare, Terminal, LogOut, Menu, X,
-  ShieldAlert, Zap, Users, Settings, Palette, ChevronDown, GitBranch
+  ShieldAlert, Zap, Users, Settings, Palette, ChevronDown, GitBranch, Database
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@workspace/replit-auth-web";
@@ -22,6 +22,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const navItems = [
     { href: "/", icon: Activity, label: "Dashboard" },
     { href: "/devices", icon: Server, label: "Network Devices" },
+    { href: "/ddi", icon: Database, label: "DDI Solutions" },
     { href: "/automation", icon: Zap, label: "Automation" },
     { href: "/workflows", icon: GitBranch, label: "Workflow Builder" },
     { href: "/ai-agent", icon: MessageSquare, label: "AI Operator" },
