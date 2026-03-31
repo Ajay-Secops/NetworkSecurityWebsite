@@ -172,6 +172,185 @@ VRF info: (vrf in name/id, vrf out name/id)
 % Type "?" for a list of available commands in simulation mode.`;
 }
 
+export function simulateSecurityOperation(type: string, device: any, params: Record<string, any>): string {
+  const vendor = device?.vendor?.toLowerCase() ?? "cisco";
+  const deviceName = device?.name ?? "DEVICE";
+  const ts = new Date().toISOString().replace("T", " ").slice(0, 19) + " UTC";
+
+  switch (type) {
+    case "firewall_rule": {
+      const { action, src, sourceIp, dst, destIp, port, protocol, description, operation } = params;
+      const srcAddr = sourceIp ?? src ?? "any";
+      const dstAddr = destIp ?? dst ?? "any";
+      const act = action ?? "deny";
+      const proto = protocol ?? "ip";
+      const portStr = port && port !== "any" ? `eq ${port}` : "";
+
+      if (vendor.includes("palo") || vendor.includes("fortinet")) {
+        return `[${ts}] ${deviceName}: Applying firewall policy rule...
+set firewall policy rule-name "RULE_${Date.now()}"
+  action ${act}
+  source-address ${srcAddr}
+  destination-address ${dstAddr}
+  application ${proto}
+  service ${portStr || "any"}
+  description "${description ?? "NOC auto-created rule"}"
+commit
+
+Policy commit successful. Rule applied to all interfaces.
+[OK] Firewall rule ${act.toUpperCase()} ${srcAddr} -> ${dstAddr} [${proto}/${portStr || "any"}] created`;
+      }
+
+      return `[${ts}] ${deviceName}: Configuring access control list...
+configure terminal
+ip access-list extended NOC_POLICY
+ ${act === "deny" ? "deny" : "permit"} ${proto} ${srcAddr} ${dstAddr} ${portStr}
+ remark ${description ?? "NOC auto-created"}
+exit
+commit
+
+Uncommitted changes applied.
+[OK] ACL rule: ${act.toUpperCase()} ${proto} ${srcAddr} -> ${dstAddr} ${portStr || ""}`;
+    }
+
+    case "static_route": {
+      const { network, gateway, interface: iface, metric } = params;
+      const [net, prefix] = (network ?? "0.0.0.0/0").split("/");
+      const mask = prefixToMask(parseInt(prefix ?? "24"));
+      return `[${ts}] ${deviceName}: Adding static route...
+configure terminal
+ip route ${net} ${mask} ${gateway ?? "0.0.0.0"} ${metric ?? "1"}
+exit
+write memory
+
+Building configuration... [OK]
+[OK] Static route added: ${network} via ${gateway} (metric ${metric ?? "1"}) on ${iface ?? "best-path"}`;
+    }
+
+    case "nat_rule": {
+      const { type: natType, originalSrc, translatedSrc, originalDst, translatedDst, port } = params;
+      if (natType === "destination") {
+        return `[${ts}] ${deviceName}: Configuring destination NAT...
+configure terminal
+ip nat inside destination list NAT_DST_LIST pool DNAT_POOL
+ip nat pool DNAT_POOL ${translatedDst ?? "10.0.0.1"} ${translatedDst ?? "10.0.0.1"} prefix-length 32
+exit
+
+[OK] DNAT rule: ${originalDst ?? "any"} -> ${translatedDst ?? "10.0.0.1"} ${port ? `port ${port}` : ""}`;
+      }
+      return `[${ts}] ${deviceName}: Configuring source NAT/PAT...
+configure terminal
+ip access-list extended NAT_ACL
+ permit ip ${originalSrc ?? "any"} any
+exit
+ip nat inside source list NAT_ACL interface ${vendor.includes("cisco") ? "GigabitEthernet0/0" : "wan1"} overload
+exit
+
+[OK] SNAT/PAT rule: ${originalSrc ?? "any"} -> ${translatedSrc ?? "interface"} (overload)`;
+    }
+
+    case "acl_entry": {
+      const { aclName, sequence, action: aclAction, protocol: aclProto, src: aclSrc, sourceIp, dst: aclDst, destIp } = params;
+      const srcA = sourceIp ?? aclSrc ?? "any";
+      const dstA = destIp ?? aclDst ?? "any";
+      return `[${ts}] ${deviceName}: Modifying access control list...
+configure terminal
+ip access-list extended ${aclName ?? "SECURITY_ACL"}
+ ${sequence ?? "10"} ${aclAction ?? "deny"} ${aclProto ?? "ip"} ${srcA} ${dstA}
+exit
+interface GigabitEthernet0/0
+ ip access-group ${aclName ?? "SECURITY_ACL"} in
+exit
+
+[OK] ACL "${aclName}" entry added: seq ${sequence ?? "10"} ${(aclAction ?? "deny").toUpperCase()} ${aclProto ?? "ip"} ${srcA} -> ${dstA}`;
+    }
+
+    case "policy_object": {
+      const { type: objType, name: objName, value: objValue, description: objDesc } = params;
+      if (vendor.includes("palo") || vendor.includes("fortinet")) {
+        return `[${ts}] ${deviceName}: Creating policy object...
+set address "${objName}" ${objType === "address" ? `ip-netmask ${objValue}` : `fqdn ${objValue}`}
+set address "${objName}" description "${objDesc ?? "NOC auto-created"}"
+commit
+
+[OK] ${objType ?? "address"} object "${objName}" = ${objValue} created`;
+      }
+      return `[${ts}] ${deviceName}: Creating network object...
+configure terminal
+object network ${objName ?? "OBJ_NEW"}
+ ${objType === "host" ? `host ${objValue}` : `subnet ${objValue?.replace("/", " ") ?? "0.0.0.0 0.0.0.0"}`}
+ description ${objDesc ?? "NOC auto-created"}
+exit
+
+[OK] Object "${objName}" (${objType ?? "subnet"}) = ${objValue} created`;
+    }
+
+    case "interface_config": {
+      const { interface: ifName, ipAddress, subnet, description: ifDesc, enabled, vlan } = params;
+      const lines = [
+        `[${ts}] ${deviceName}: Configuring interface ${ifName}...`,
+        `configure terminal`,
+        `interface ${ifName ?? "GigabitEthernet0/1"}`,
+      ];
+      if (ifDesc) lines.push(` description ${ifDesc}`);
+      if (ipAddress) lines.push(` ip address ${ipAddress} ${subnet ?? "255.255.255.0"}`);
+      if (vlan) lines.push(` switchport access vlan ${vlan}`, ` switchport mode access`);
+      lines.push(enabled === false ? " shutdown" : " no shutdown");
+      lines.push(`exit`, `write memory`, ``, `[OK] Interface ${ifName} configured (${enabled !== false ? "up" : "shutdown"})`);
+      return lines.join("\n");
+    }
+
+    case "vpn_tunnel": {
+      const { name: vpnName, peerIp, localSubnet, remoteSubnet, ikeVersion, preSharedKey } = params;
+      return `[${ts}] ${deviceName}: Configuring site-to-site VPN...
+configure terminal
+crypto ikev${ikeVersion ?? "2"} keyring VPN_KEYRING
+ peer ${vpnName ?? "PEER_SITE"}
+  address ${peerIp ?? "0.0.0.0"}
+  pre-shared-key local *****
+  pre-shared-key remote *****
+ !
+!
+crypto ikev${ikeVersion ?? "2"} profile VPN_PROFILE
+ match identity remote address ${peerIp ?? "0.0.0.0"}
+ authentication remote pre-share
+ authentication local pre-share
+ keyring local VPN_KEYRING
+!
+crypto ipsec transform-set TS esp-aes 256 esp-sha256-hmac
+ mode tunnel
+!
+crypto map CM_VPN 10 ipsec-isakmp
+ set peer ${peerIp ?? "0.0.0.0"}
+ set transform-set TS
+ set ikev${ikeVersion ?? "2"}-profile VPN_PROFILE
+ match address VPN_CRYPTO_ACL
+!
+ip access-list extended VPN_CRYPTO_ACL
+ permit ip ${localSubnet ?? "10.0.0.0 0.0.0.255"} ${remoteSubnet ?? "10.10.0.0 0.0.0.255"}
+!
+interface GigabitEthernet0/0
+ crypto map CM_VPN
+!
+exit
+
+[OK] VPN tunnel "${vpnName ?? "SITE_TO_SITE"}" configured
+    Peer: ${peerIp}
+    Local: ${localSubnet}  Remote: ${remoteSubnet}
+    IKEv${ikeVersion ?? "2"} / AES-256 / SHA256
+    Status: Negotiating...`;
+    }
+
+    default:
+      return `[${ts}] ${deviceName}: Operation "${type}" executed`;
+  }
+}
+
+function prefixToMask(prefix: number): string {
+  const mask = (0xffffffff << (32 - prefix)) >>> 0;
+  return [(mask >>> 24) & 0xff, (mask >>> 16) & 0xff, (mask >>> 8) & 0xff, mask & 0xff].join(".");
+}
+
 export function simulateDeviceStatus(device: Device): {
   deviceId: number;
   status: string;

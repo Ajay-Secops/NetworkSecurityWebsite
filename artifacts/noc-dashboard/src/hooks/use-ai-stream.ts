@@ -14,9 +14,10 @@ export function useAiStream(conversationId: number) {
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamedContent, setStreamedContent] = useState("");
   const [lastExecutedCommands, setLastExecutedCommands] = useState<ExecutedCommand[]>([]);
+  const [activeModel, setActiveModel] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
-  const sendMessage = useCallback(async (content: string, deviceId?: number) => {
+  const sendMessage = useCallback(async (content: string, deviceId?: number, model?: string) => {
     if (!conversationId) return;
 
     setIsStreaming(true);
@@ -29,7 +30,7 @@ export function useAiStream(conversationId: number) {
       const response = await fetch(`/api/openai/conversations/${conversationId}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content, deviceId }),
+        body: JSON.stringify({ content, deviceId, model }),
       });
 
       if (!response.ok) throw new Error("Failed to send message");
@@ -54,6 +55,7 @@ export function useAiStream(conversationId: number) {
             try {
               const data = JSON.parse(dataStr);
               if (data.done) {
+                if (data.model) setActiveModel(data.model);
                 break;
               }
               if (data.executedCommands) {
@@ -93,5 +95,5 @@ export function useAiStream(conversationId: number) {
     }
   }, [conversationId, queryClient]);
 
-  return { sendMessage, isStreaming, streamedContent, lastExecutedCommands };
+  return { sendMessage, isStreaming, streamedContent, lastExecutedCommands, activeModel };
 }

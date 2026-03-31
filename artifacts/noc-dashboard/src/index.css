@@ -215,3 +215,11 @@
     @apply bg-[var(--color-terminal)] border border-primary/20 p-4 rounded-lg font-mono text-sm shadow-[inset_0_0_20px_rgba(0,0,0,0.8)] overflow-x-auto;
   }
 }
+
+/* Workflow Builder field inputs */
+.field-input {
+  @apply w-full bg-background border border-border rounded-md px-2.5 py-1.5 text-xs font-mono text-foreground focus:outline-none focus:border-primary transition-colors;
+}
+.field-input:focus {
+  @apply border-primary;
+}

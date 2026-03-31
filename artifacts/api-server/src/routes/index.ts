@@ -6,6 +6,7 @@ import devicesRouter from "./devices";
 import automationRouter from "./automation";
 import usersRouter from "./users";
 import adminRouter from "./admin";
+import workflowsRouter from "./workflows";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(devicesRouter);
 router.use(automationRouter);
 router.use(usersRouter);
 router.use(adminRouter);
+router.use(workflowsRouter);
 
 export default router;

@@ -7,6 +7,7 @@ export const conversations = pgTable("conversations", {
   id: serial("id").primaryKey(),
   userId: text("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
+  model: text("model").notNull().default("gpt-4o"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

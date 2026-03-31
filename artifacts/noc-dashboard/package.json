@@ -76,6 +76,7 @@
     "zod": "catalog:"
   },
   "dependencies": {
+    "@xyflow/react": "^12.10.2",
     "react-markdown": "^10.1.0"
   }
 }

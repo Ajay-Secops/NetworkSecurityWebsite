@@ -17,6 +17,7 @@ import CommandHistory from "@/pages/CommandHistory";
 import Automation from "@/pages/Automation";
 import UsersPermissions from "@/pages/UsersPermissions";
 import AdminSettings from "@/pages/AdminSettings";
+import WorkflowBuilder from "@/pages/WorkflowBuilder";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -68,6 +69,7 @@ function Router() {
       <Route path="/devices" component={() => <ProtectedRoute component={Devices} />} />
       <Route path="/devices/:id" component={() => <ProtectedRoute component={DeviceDetail} />} />
       <Route path="/automation" component={() => <ProtectedRoute component={Automation} />} />
+      <Route path="/workflows" component={() => <ProtectedRoute component={WorkflowBuilder} />} />
       <Route path="/ai-agent" component={() => <ProtectedRoute component={AiChat} />} />
       <Route path="/commands" component={() => <ProtectedRoute component={CommandHistory} />} />
       <Route path="/admin/users" component={() => <ProtectedRoute component={UsersPermissions} adminOnly />} />
