@@ -10,6 +10,8 @@ export interface AuthUser {
   firstName: string | null;
   lastName: string | null;
   profileImageUrl: string | null;
+  role: "admin" | "operator" | "viewer";
+  authSource: "replit" | "ad";
 }
 
 export const ISSUER_URL = process.env.ISSUER_URL ?? "https://replit.com/oidc";

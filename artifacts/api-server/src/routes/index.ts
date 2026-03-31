@@ -4,6 +4,8 @@ import authRouter from "./auth";
 import openaiRouter from "./openai";
 import devicesRouter from "./devices";
 import automationRouter from "./automation";
+import usersRouter from "./users";
+import adminRouter from "./admin";
 
 const router: IRouter = Router();
 
@@ -12,5 +14,7 @@ router.use(authRouter);
 router.use(openaiRouter);
 router.use(devicesRouter);
 router.use(automationRouter);
+router.use(usersRouter);
+router.use(adminRouter);
 
 export default router;

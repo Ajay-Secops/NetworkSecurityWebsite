@@ -7,6 +7,7 @@ import {
   LogoutMobileSessionResponse,
 } from "@workspace/api-zod";
 import { db, usersTable } from "@workspace/db";
+import { count, eq } from "drizzle-orm";
 import {
   clearSession,
   getOidcConfig,
@@ -58,14 +59,25 @@ function getSafeReturnTo(value: unknown): string {
 }
 
 async function upsertUser(claims: Record<string, unknown>) {
+  const id = claims.sub as string;
+
+  const [existing] = await db.select().from(usersTable).where(eq(usersTable.id, id));
+
+  let role: "admin" | "operator" | "viewer" = existing?.role ?? "operator";
+
+  if (!existing) {
+    const [{ userCount }] = await db.select({ userCount: count() }).from(usersTable);
+    if (Number(userCount) === 0) role = "admin";
+  }
+
   const userData = {
-    id: claims.sub as string,
+    id,
     email: (claims.email as string) || null,
     firstName: (claims.first_name as string) || null,
     lastName: (claims.last_name as string) || null,
-    profileImageUrl: (claims.profile_image_url || claims.picture) as
-      | string
-      | null,
+    profileImageUrl: (claims.profile_image_url || claims.picture) as string | null,
+    role,
+    authSource: "replit" as const,
   };
 
   const [user] = await db
@@ -74,7 +86,10 @@ async function upsertUser(claims: Record<string, unknown>) {
     .onConflictDoUpdate({
       target: usersTable.id,
       set: {
-        ...userData,
+        email: userData.email,
+        firstName: userData.firstName,
+        lastName: userData.lastName,
+        profileImageUrl: userData.profileImageUrl,
         updatedAt: new Date(),
       },
     })
@@ -83,11 +98,7 @@ async function upsertUser(claims: Record<string, unknown>) {
 }
 
 router.get("/auth/user", (req: Request, res: Response) => {
-  res.json(
-    GetCurrentAuthUserResponse.parse({
-      user: req.isAuthenticated() ? req.user : null,
-    }),
-  );
+  res.json({ user: req.isAuthenticated() ? req.user : null });
 });
 
 router.get("/login", async (req: Request, res: Response) => {
@@ -176,6 +187,8 @@ router.get("/callback", async (req: Request, res: Response) => {
       firstName: dbUser.firstName,
       lastName: dbUser.lastName,
       profileImageUrl: dbUser.profileImageUrl,
+      role: dbUser.role as "admin" | "operator" | "viewer",
+      authSource: dbUser.authSource as "replit" | "ad",
     },
     access_token: tokens.access_token,
     refresh_token: tokens.refresh_token,

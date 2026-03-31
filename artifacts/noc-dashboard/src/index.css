@@ -28,35 +28,143 @@
   --color-terminal: hsl(240 10% 4%);
 }
 
-:root {
-  /* Deep NOC Theme */
+/* ─── NOC Dark (Cyan) — Default ─────────────────────────── */
+:root,
+[data-theme="noc-dark"] {
   --background: 224 40% 5%;
   --foreground: 210 40% 98%;
-  
   --card: 224 40% 8%;
   --card-foreground: 210 40% 98%;
-  
   --popover: 224 40% 8%;
   --popover-foreground: 210 40% 98%;
-  
-  --primary: 180 100% 40%; /* Cyan */
+  --primary: 180 100% 40%;
   --primary-foreground: 224 40% 5%;
-  
   --secondary: 224 40% 12%;
   --secondary-foreground: 210 40% 98%;
-  
   --muted: 224 40% 14%;
   --muted-foreground: 215 20% 65%;
-  
   --accent: 180 100% 40%;
   --accent-foreground: 224 40% 5%;
-  
   --destructive: 0 84% 60%;
   --destructive-foreground: 210 40% 98%;
-
   --border: 224 40% 16%;
   --input: 224 40% 16%;
   --ring: 180 100% 40%;
+}
+
+/* ─── NOC Blue (Cobalt) ─────────────────────────────────── */
+[data-theme="noc-blue"] {
+  --background: 222 47% 5%;
+  --foreground: 214 32% 96%;
+  --card: 222 47% 8%;
+  --card-foreground: 214 32% 96%;
+  --popover: 222 47% 8%;
+  --popover-foreground: 214 32% 96%;
+  --primary: 217 91% 60%;
+  --primary-foreground: 222 47% 5%;
+  --secondary: 222 47% 12%;
+  --secondary-foreground: 214 32% 96%;
+  --muted: 222 47% 14%;
+  --muted-foreground: 215 20% 60%;
+  --accent: 217 91% 60%;
+  --accent-foreground: 222 47% 5%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 214 32% 96%;
+  --border: 222 47% 18%;
+  --input: 222 47% 18%;
+  --ring: 217 91% 60%;
+}
+
+/* ─── NOC Matrix (Green) ────────────────────────────────── */
+[data-theme="noc-matrix"] {
+  --background: 120 15% 4%;
+  --foreground: 120 20% 95%;
+  --card: 120 15% 7%;
+  --card-foreground: 120 20% 95%;
+  --popover: 120 15% 7%;
+  --popover-foreground: 120 20% 95%;
+  --primary: 120 100% 40%;
+  --primary-foreground: 120 15% 4%;
+  --secondary: 120 15% 11%;
+  --secondary-foreground: 120 20% 95%;
+  --muted: 120 15% 13%;
+  --muted-foreground: 120 10% 60%;
+  --accent: 120 100% 40%;
+  --accent-foreground: 120 15% 4%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 120 20% 95%;
+  --border: 120 15% 18%;
+  --input: 120 15% 18%;
+  --ring: 120 100% 40%;
+}
+
+/* ─── NOC Amber (Orange/Gold) ───────────────────────────── */
+[data-theme="noc-amber"] {
+  --background: 25 25% 5%;
+  --foreground: 35 40% 96%;
+  --card: 25 25% 8%;
+  --card-foreground: 35 40% 96%;
+  --popover: 25 25% 8%;
+  --popover-foreground: 35 40% 96%;
+  --primary: 38 92% 50%;
+  --primary-foreground: 25 25% 5%;
+  --secondary: 25 25% 12%;
+  --secondary-foreground: 35 40% 96%;
+  --muted: 25 25% 14%;
+  --muted-foreground: 35 20% 60%;
+  --accent: 38 92% 50%;
+  --accent-foreground: 25 25% 5%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 35 40% 96%;
+  --border: 25 25% 18%;
+  --input: 25 25% 18%;
+  --ring: 38 92% 50%;
+}
+
+/* ─── NOC Purple (Violet) ───────────────────────────────── */
+[data-theme="noc-purple"] {
+  --background: 265 30% 5%;
+  --foreground: 270 30% 96%;
+  --card: 265 30% 8%;
+  --card-foreground: 270 30% 96%;
+  --popover: 265 30% 8%;
+  --popover-foreground: 270 30% 96%;
+  --primary: 270 80% 65%;
+  --primary-foreground: 265 30% 5%;
+  --secondary: 265 30% 12%;
+  --secondary-foreground: 270 30% 96%;
+  --muted: 265 30% 14%;
+  --muted-foreground: 265 20% 60%;
+  --accent: 270 80% 65%;
+  --accent-foreground: 265 30% 5%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 270 30% 96%;
+  --border: 265 30% 18%;
+  --input: 265 30% 18%;
+  --ring: 270 80% 65%;
+}
+
+/* ─── Light Mode ────────────────────────────────────────── */
+[data-theme="light"] {
+  --background: 210 40% 98%;
+  --foreground: 222 47% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+  --primary: 180 80% 30%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 30% 92%;
+  --secondary-foreground: 222 47% 11%;
+  --muted: 210 30% 94%;
+  --muted-foreground: 215 16% 47%;
+  --accent: 180 80% 30%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 214 32% 86%;
+  --input: 214 32% 91%;
+  --ring: 180 80% 30%;
 }
 
 @layer base {
@@ -68,11 +176,16 @@
     background-attachment: fixed;
   }
 
+  [data-theme="light"] body,
+  [data-theme="light"] {
+    background-image: 
+      radial-gradient(circle at 50% 0%, hsl(var(--primary) / 0.03) 0%, transparent 50%);
+  }
+
   h1, h2, h3, h4, h5, h6 {
     @apply font-display tracking-wide uppercase;
   }
 
-  /* Custom Scrollbar for NOC feel */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
