@@ -4,7 +4,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Globe, Network, Server, Plus, Trash2, Edit2, X, Check,
   ChevronRight, ChevronDown, Database, Wifi, AlertCircle,
-  RefreshCw, Search, Filter, Copy, ExternalLink
+  RefreshCw, Search, Filter, Copy, ExternalLink,
+  Link2, PlayCircle, Clock, CheckCircle, XCircle, Eye, EyeOff,
+  Send, Terminal, Plug, Settings2, ChevronUp
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -12,7 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 const api = (path: string) => `${BASE}${path}`;
 
-type Tab = "dns" | "dhcp" | "ipam";
+type Tab = "dns" | "dhcp" | "ipam" | "api";
 
 // ─── shared helpers ───────────────────────────────────────────────────────────
 
@@ -617,6 +619,370 @@ function IpamTab() {
   );
 }
 
+// ─── DDI API Tab ──────────────────────────────────────────────────────────────
+
+const PROVIDERS: { id: string; label: string; color: string; desc: string; docsUrl: string; defaultEndpoints: string[] }[] = [
+  { id: "infoblox", label: "Infoblox NIOS", color: "text-blue-400", desc: "WAPI v2.x REST API", docsUrl: "https://ipam.phenixid.se/wapidoc/", defaultEndpoints: ["wapi/v2.1/record:a", "wapi/v2.1/network", "wapi/v2.1/zone_auth", "wapi/v2.1/fixedaddress"] },
+  { id: "phpipam", label: "phpIPAM", color: "text-green-400", desc: "phpIPAM REST API", docsUrl: "https://phpipam.net/api/api_documentation/", defaultEndpoints: ["api/subnets/", "api/addresses/", "api/vlans/", "api/sections/"] },
+  { id: "powerdns", label: "PowerDNS", color: "text-orange-400", desc: "PowerDNS Authoritative API", docsUrl: "https://doc.powerdns.com/authoritative/http-api/", defaultEndpoints: ["api/v1/servers", "api/v1/servers/localhost/zones", "api/v1/servers/localhost/statistics"] },
+  { id: "bluecat", label: "BlueCat BAM", color: "text-cyan-400", desc: "BlueCat Address Manager", docsUrl: "https://docs.bluecatnetworks.com/", defaultEndpoints: ["Services/REST/v1/", "Services/REST/v1/getSystemInfo"] },
+  { id: "netbox", label: "NetBox", color: "text-purple-400", desc: "NetBox IPAM/DCIM API", docsUrl: "https://netboxlabs.com/docs/netbox/en/stable/integrations/rest-api/", defaultEndpoints: ["api/ipam/ip-addresses/", "api/ipam/prefixes/", "api/dcim/devices/", "api/dns/zones/"] },
+  { id: "generic", label: "Generic REST", color: "text-muted-foreground", desc: "Custom REST API endpoint", docsUrl: "", defaultEndpoints: [] },
+];
+
+function providerMeta(id: string) { return PROVIDERS.find(p => p.id === id) ?? PROVIDERS[PROVIDERS.length - 1]; }
+
+function ApiStatusBadge({ status }: { status: string }) {
+  const map: Record<string, { color: string; icon: React.ElementType }> = {
+    connected: { color: "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20", icon: CheckCircle },
+    disconnected: { color: "bg-muted/50 text-muted-foreground border border-border", icon: XCircle },
+    error: { color: "bg-red-500/10 text-red-400 border border-red-500/20", icon: XCircle },
+    untested: { color: "bg-amber-500/10 text-amber-400 border border-amber-500/20", icon: AlertCircle },
+  };
+  const { color, icon: Icon } = map[status] ?? map.untested;
+  return (
+    <span className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono font-medium", color)}>
+      <Icon size={11} /> {status}
+    </span>
+  );
+}
+
+function DdiApiTab() {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [selectedConfig, setSelectedConfig] = useState<number | null>(null);
+  const [showConfigModal, setShowConfigModal] = useState(false);
+  const [showSecret, setShowSecret] = useState(false);
+  const [activePane, setActivePane] = useState<"builder" | "logs">("builder");
+  const [configForm, setConfigForm] = useState({ name: "", provider: "infoblox", baseUrl: "", apiKey: "", username: "", password: "", version: "", notes: "" });
+  const [reqMethod, setReqMethod] = useState("GET");
+  const [reqEndpoint, setReqEndpoint] = useState("");
+  const [reqBody, setReqBody] = useState("");
+  const [reqHeaders, setReqHeaders] = useState("");
+  const [response, setResponse] = useState<any>(null);
+  const [isSending, setIsSending] = useState(false);
+  const [expandedLog, setExpandedLog] = useState<number | null>(null);
+
+  const { data: configs = [], isLoading } = useQuery<any[]>({
+    queryKey: ["/ddi/api-configs"],
+    queryFn: () => fetch(api("/api/ddi/api-configs"), { credentials: "include" }).then(r => r.json()),
+  });
+
+  const { data: logs = [] } = useQuery<any[]>({
+    queryKey: ["/ddi/api-logs", selectedConfig],
+    enabled: !!selectedConfig && activePane === "logs",
+    queryFn: () => fetch(api(`/api/ddi/api-configs/${selectedConfig}/logs`), { credentials: "include" }).then(r => r.json()),
+    refetchInterval: 5000,
+  });
+
+  const createConfig = useMutation({
+    mutationFn: (data: object) => fetch(api("/api/ddi/api-configs"), { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }).then(r => r.json()),
+    onSuccess: (data) => { qc.invalidateQueries({ queryKey: ["/ddi/api-configs"] }); setShowConfigModal(false); setSelectedConfig(data.id); toast({ title: "API provider added" }); },
+  });
+
+  const deleteConfig = useMutation({
+    mutationFn: (id: number) => fetch(api(`/api/ddi/api-configs/${id}`), { method: "DELETE", credentials: "include" }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["/ddi/api-configs"] }); setSelectedConfig(null); },
+  });
+
+  const testConfig = useMutation({
+    mutationFn: (id: number) => fetch(api(`/api/ddi/api-configs/${id}/test`), { method: "POST", credentials: "include" }).then(r => r.json()),
+    onSuccess: (data, id) => {
+      qc.invalidateQueries({ queryKey: ["/ddi/api-configs"] });
+      qc.invalidateQueries({ queryKey: ["/ddi/api-logs", id] });
+      setResponse(data);
+      if (data.success) toast({ title: `Connected — ${data.responseTimeMs}ms` });
+      else toast({ title: "Connection failed", description: data.error ?? `HTTP ${data.statusCode}`, variant: "destructive" });
+    },
+  });
+
+  async function sendRequest() {
+    if (!selectedConfig || !reqEndpoint) return;
+    setIsSending(true);
+    try {
+      let parsedHeaders: Record<string, string> = {};
+      if (reqHeaders.trim()) {
+        try { parsedHeaders = JSON.parse(reqHeaders); } catch { /* ignore */ }
+      }
+      const res = await fetch(api(`/api/ddi/api-configs/${selectedConfig}/proxy`), {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ method: reqMethod, endpoint: reqEndpoint, body: reqBody || undefined, headers: parsedHeaders }),
+      });
+      const data = await res.json();
+      setResponse(data);
+      qc.invalidateQueries({ queryKey: ["/ddi/api-logs", selectedConfig] });
+      if (!data.success) toast({ title: `Request failed`, description: data.error ?? `HTTP ${data.statusCode}`, variant: "destructive" });
+    } catch (e: any) {
+      setResponse({ success: false, error: e.message });
+    } finally { setIsSending(false); }
+  }
+
+  const selectedCfg = configs.find((c: any) => c.id === selectedConfig);
+  const providerInfo = selectedCfg ? providerMeta(selectedCfg.provider) : null;
+  const methods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+  const methodColor: Record<string, string> = { GET: "text-emerald-400", POST: "text-blue-400", PUT: "text-amber-400", PATCH: "text-purple-400", DELETE: "text-red-400" };
+
+  return (
+    <div className="flex gap-4 h-full min-h-0">
+      {/* Left — provider list */}
+      <div className="w-72 flex-shrink-0 flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">API Providers ({configs.length})</p>
+          <button onClick={() => setShowConfigModal(true)} className="flex items-center gap-1 px-2.5 py-1.5 bg-primary text-black rounded-lg text-xs font-bold hover:bg-primary/80 transition-colors">
+            <Plus size={12} /> Add
+          </button>
+        </div>
+
+        {isLoading ? (
+          <div className="text-center text-muted-foreground text-sm font-mono animate-pulse py-8">LOADING...</div>
+        ) : configs.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 py-10 text-muted-foreground">
+            <Plug size={32} className="opacity-30" />
+            <p className="text-sm font-mono text-center">No API providers configured</p>
+            <button onClick={() => setShowConfigModal(true)} className="text-xs text-primary underline underline-offset-2">Add your first provider</button>
+          </div>
+        ) : (
+          configs.map((cfg: any) => {
+            const meta = providerMeta(cfg.provider);
+            return (
+              <button key={cfg.id} onClick={() => { setSelectedConfig(cfg.id); setResponse(null); }}
+                className={cn("w-full text-left p-3 rounded-xl border transition-all", selectedConfig === cfg.id ? "border-primary/50 bg-primary/5" : "border-border/50 bg-card hover:border-primary/30")}>
+                <div className="flex items-start justify-between gap-2 mb-2">
+                  <div className="min-w-0">
+                    <p className="font-mono text-sm text-foreground font-bold truncate">{cfg.name}</p>
+                    <p className={cn("text-xs font-mono", meta.color)}>{meta.label}</p>
+                  </div>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <button onClick={e => { e.stopPropagation(); testConfig.mutate(cfg.id); }} title="Test connection" className="text-muted-foreground hover:text-primary transition-colors p-0.5">
+                      <PlayCircle size={14} />
+                    </button>
+                    <button onClick={e => { e.stopPropagation(); deleteConfig.mutate(cfg.id); }} className="text-muted-foreground hover:text-red-400 transition-colors p-0.5">
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground font-mono truncate mb-1.5">{cfg.baseUrl}</p>
+                <div className="flex items-center justify-between">
+                  <ApiStatusBadge status={cfg.status} />
+                  {cfg.lastTestedAt && <span className="text-[10px] text-muted-foreground font-mono">{new Date(cfg.lastTestedAt).toLocaleTimeString()}</span>}
+                </div>
+                {cfg.lastErrorMsg && <p className="text-[10px] text-red-400 font-mono mt-1 truncate">{cfg.lastErrorMsg}</p>}
+              </button>
+            );
+          })
+        )}
+      </div>
+
+      {/* Right — request builder / logs */}
+      <div className="flex-1 min-w-0 flex flex-col gap-3">
+        {!selectedConfig ? (
+          <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground gap-3">
+            <Link2 size={44} className="opacity-20" />
+            <p className="font-mono text-sm">Select a provider to send requests</p>
+            <p className="text-xs text-muted-foreground">or add a new provider from the list</p>
+          </div>
+        ) : (
+          <>
+            {/* Pane selector + provider header */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {providerInfo && <span className={cn("font-display font-bold text-base", providerInfo.color)}>{providerInfo.label}</span>}
+                <span className="text-xs text-muted-foreground font-mono">{selectedCfg?.baseUrl}</span>
+                {providerInfo?.docsUrl && (
+                  <a href={providerInfo.docsUrl} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-primary transition-colors">
+                    <ExternalLink size={13} />
+                  </a>
+                )}
+              </div>
+              <div className="flex gap-1 p-0.5 bg-secondary/50 rounded-lg border border-border/50">
+                <button onClick={() => setActivePane("builder")} className={cn("px-3 py-1 rounded-md text-xs font-mono transition-all", activePane === "builder" ? "bg-primary text-black" : "text-muted-foreground hover:text-foreground")}>
+                  <Terminal size={11} className="inline mr-1" />Builder
+                </button>
+                <button onClick={() => setActivePane("logs")} className={cn("px-3 py-1 rounded-md text-xs font-mono transition-all", activePane === "logs" ? "bg-primary text-black" : "text-muted-foreground hover:text-foreground")}>
+                  <Clock size={11} className="inline mr-1" />History
+                </button>
+              </div>
+            </div>
+
+            {activePane === "builder" ? (
+              <div className="flex flex-col gap-3 flex-1 min-h-0">
+                {/* Quick endpoint buttons */}
+                {providerInfo && providerInfo.defaultEndpoints.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className="text-xs text-muted-foreground font-mono self-center">Quick:</span>
+                    {providerInfo.defaultEndpoints.map(ep => (
+                      <button key={ep} onClick={() => { setReqEndpoint(ep); setReqMethod("GET"); }} className="text-xs font-mono px-2 py-0.5 bg-secondary border border-border rounded hover:border-primary/50 hover:text-primary transition-colors text-muted-foreground">
+                        {ep}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Request bar */}
+                <div className="flex gap-2">
+                  <select value={reqMethod} onChange={e => setReqMethod(e.target.value)} className={cn("px-2 py-2 bg-secondary border border-border rounded-lg text-xs font-mono font-bold focus:outline-none focus:border-primary/50 w-24", methodColor[reqMethod])}>
+                    {methods.map(m => <option key={m} className="text-foreground">{m}</option>)}
+                  </select>
+                  <input
+                    className={cn(inputCls, "flex-1")}
+                    placeholder={`${selectedCfg?.baseUrl?.replace(/\/$/, "") ?? "https://..."}/endpoint`}
+                    value={reqEndpoint}
+                    onChange={e => setReqEndpoint(e.target.value)}
+                    onKeyDown={e => e.key === "Enter" && sendRequest()}
+                  />
+                  <button onClick={sendRequest} disabled={!reqEndpoint || isSending} className="flex items-center gap-1.5 px-4 py-2 bg-primary text-black rounded-lg text-sm font-bold hover:bg-primary/80 transition-colors disabled:opacity-50 flex-shrink-0">
+                    {isSending ? <RefreshCw size={14} className="animate-spin" /> : <Send size={14} />}
+                    {isSending ? "Sending..." : "Send"}
+                  </button>
+                </div>
+
+                {/* Body + headers (for non-GET) */}
+                {!["GET", "HEAD"].includes(reqMethod) && (
+                  <div className="space-y-2">
+                    <label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Request Body (JSON)</label>
+                    <textarea
+                      className={cn(inputCls, "resize-none h-24 font-mono text-xs")}
+                      placeholder='{"key": "value"}'
+                      value={reqBody}
+                      onChange={e => setReqBody(e.target.value)}
+                    />
+                  </div>
+                )}
+                <div className="space-y-1">
+                  <label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Extra Headers (JSON, optional)</label>
+                  <input className={cn(inputCls, "text-xs")} placeholder='{"X-Custom": "value"}' value={reqHeaders} onChange={e => setReqHeaders(e.target.value)} />
+                </div>
+
+                {/* Response panel */}
+                {response && (
+                  <div className="flex-1 min-h-0 flex flex-col glass-panel rounded-xl border border-border/50 overflow-hidden">
+                    <div className="flex items-center justify-between px-4 py-2 border-b border-border/50">
+                      <div className="flex items-center gap-3">
+                        <span className={cn("text-xs font-mono font-bold", response.success ? "text-emerald-400" : "text-red-400")}>
+                          {response.success ? "✓" : "✗"} {response.statusCode ? `HTTP ${response.statusCode}` : "Error"}
+                        </span>
+                        {response.responseTimeMs != null && <span className="text-xs font-mono text-muted-foreground">{response.responseTimeMs}ms</span>}
+                      </div>
+                      <button onClick={() => { navigator.clipboard.writeText(typeof response.data === "string" ? response.data : JSON.stringify(response.data, null, 2)); toast({ title: "Copied to clipboard" }); }} className="text-muted-foreground hover:text-primary transition-colors">
+                        <Copy size={13} />
+                      </button>
+                    </div>
+                    <pre className="flex-1 overflow-auto p-4 text-xs font-mono text-muted-foreground whitespace-pre-wrap break-all leading-relaxed">
+                      {response.error
+                        ? <span className="text-red-400">{response.error}</span>
+                        : typeof response.data === "string"
+                          ? response.data
+                          : JSON.stringify(response.data, null, 2)}
+                    </pre>
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* History tab */
+              <div className="flex-1 min-h-0 overflow-auto space-y-2">
+                {logs.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-2">
+                    <Clock size={32} className="opacity-30" />
+                    <p className="font-mono text-sm">No requests yet</p>
+                  </div>
+                ) : logs.map((log: any) => (
+                  <div key={log.id} className="glass-panel rounded-xl border border-border/50 overflow-hidden">
+                    <button className="w-full flex items-center gap-3 px-4 py-3 hover:bg-secondary/30 transition-colors text-left"
+                      onClick={() => setExpandedLog(expandedLog === log.id ? null : log.id)}>
+                      <span className={cn("text-xs font-mono font-bold w-14 flex-shrink-0", methodColor[log.method] ?? "text-foreground")}>{log.method}</span>
+                      <span className={cn("text-xs font-mono font-bold w-16 flex-shrink-0", log.error ? "text-red-400" : log.statusCode < 300 ? "text-emerald-400" : "text-amber-400")}>
+                        {log.error ? "ERR" : `${log.statusCode}`}
+                      </span>
+                      <span className="text-xs font-mono text-muted-foreground flex-1 truncate">{log.endpoint}</span>
+                      <span className="text-xs font-mono text-muted-foreground flex-shrink-0">{log.responseTimeMs}ms</span>
+                      <span className="text-xs text-muted-foreground flex-shrink-0">{new Date(log.createdAt).toLocaleTimeString()}</span>
+                      {expandedLog === log.id ? <ChevronUp size={13} className="text-muted-foreground flex-shrink-0" /> : <ChevronDown size={13} className="text-muted-foreground flex-shrink-0" />}
+                    </button>
+                    <AnimatePresence>
+                      {expandedLog === log.id && (
+                        <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} className="overflow-hidden">
+                          <div className="px-4 pb-3 space-y-2 border-t border-border/30">
+                            {log.requestBody && (
+                              <div>
+                                <p className="text-[10px] font-mono uppercase text-muted-foreground mt-2 mb-1">Request Body</p>
+                                <pre className="text-xs font-mono text-muted-foreground bg-secondary/50 rounded p-2 overflow-auto max-h-32 whitespace-pre-wrap">{log.requestBody}</pre>
+                              </div>
+                            )}
+                            <div>
+                              <p className="text-[10px] font-mono uppercase text-muted-foreground mt-2 mb-1">
+                                {log.error ? "Error" : "Response Body"}
+                              </p>
+                              <pre className="text-xs font-mono text-muted-foreground bg-secondary/50 rounded p-2 overflow-auto max-h-48 whitespace-pre-wrap break-all">
+                                {log.error ? <span className="text-red-400">{log.error}</span> : (log.responseBody || "—")}
+                              </pre>
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* Add provider modal */}
+      <AnimatePresence>
+        {showConfigModal && (
+          <Modal title="Add API Provider" onClose={() => setShowConfigModal(false)}>
+            <div className="space-y-4">
+              <Field label="Display Name"><input className={inputCls} placeholder="Production Infoblox" value={configForm.name} onChange={e => setConfigForm(f => ({ ...f, name: e.target.value }))} /></Field>
+              <Field label="Provider">
+                <div className="grid grid-cols-3 gap-2">
+                  {PROVIDERS.map(p => (
+                    <button key={p.id} onClick={() => setConfigForm(f => ({ ...f, provider: p.id }))}
+                      className={cn("px-3 py-2 rounded-lg border text-xs font-mono text-center transition-all", configForm.provider === p.id ? "border-primary bg-primary/10 text-primary" : "border-border bg-secondary text-muted-foreground hover:border-primary/40")}>
+                      <span className={cn("block font-bold", p.color)}>{p.label}</span>
+                      <span className="text-[10px] text-muted-foreground">{p.desc}</span>
+                    </button>
+                  ))}
+                </div>
+              </Field>
+              <Field label="Base URL"><input className={inputCls} placeholder="https://infoblox.corp.local" value={configForm.baseUrl} onChange={e => setConfigForm(f => ({ ...f, baseUrl: e.target.value }))} /></Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="API Key / Token">
+                  <div className="relative">
+                    <input className={cn(inputCls, "pr-8")} type={showSecret ? "text" : "password"} placeholder="••••••••" value={configForm.apiKey} onChange={e => setConfigForm(f => ({ ...f, apiKey: e.target.value }))} />
+                    <button onClick={() => setShowSecret(s => !s)} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                      {showSecret ? <EyeOff size={13} /> : <Eye size={13} />}
+                    </button>
+                  </div>
+                </Field>
+                <Field label="Version / Path"><input className={inputCls} placeholder="v2.1" value={configForm.version} onChange={e => setConfigForm(f => ({ ...f, version: e.target.value }))} /></Field>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Username (basic auth)"><input className={inputCls} placeholder="admin" value={configForm.username} onChange={e => setConfigForm(f => ({ ...f, username: e.target.value }))} /></Field>
+                <Field label="Password">
+                  <input className={inputCls} type="password" placeholder="••••••••" value={configForm.password} onChange={e => setConfigForm(f => ({ ...f, password: e.target.value }))} />
+                </Field>
+              </div>
+              <Field label="Notes"><textarea className={cn(inputCls, "resize-none h-14")} placeholder="Optional" value={configForm.notes} onChange={e => setConfigForm(f => ({ ...f, notes: e.target.value }))} /></Field>
+              <div className="flex gap-2 pt-2">
+                <button onClick={() => setShowConfigModal(false)} className="flex-1 px-4 py-2 bg-secondary border border-border rounded-lg text-sm">Cancel</button>
+                <button
+                  disabled={!configForm.name || !configForm.baseUrl || createConfig.isPending}
+                  onClick={() => createConfig.mutate({ name: configForm.name, provider: configForm.provider, baseUrl: configForm.baseUrl, apiKey: configForm.apiKey || null, username: configForm.username || null, password: configForm.password || null, version: configForm.version || null, notes: configForm.notes || null })}
+                  className="flex-1 px-4 py-2 bg-primary text-black rounded-lg text-sm font-bold disabled:opacity-50">
+                  {createConfig.isPending ? "Adding..." : "Add Provider"}
+                </button>
+              </div>
+            </div>
+          </Modal>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 // ─── Main DDI Page ────────────────────────────────────────────────────────────
 
 export default function DDI() {
@@ -632,6 +998,7 @@ export default function DDI() {
     { id: "dns", label: "DNS", icon: Globe, desc: "Domain Name System — zones and records" },
     { id: "dhcp", label: "DHCP", icon: Wifi, desc: "Dynamic Host Configuration — scopes and leases" },
     { id: "ipam", label: "IPAM", icon: Network, desc: "IP Address Management — blocks and subnets" },
+    { id: "api", label: "API", icon: Link2, desc: "External DDI API integrations — Infoblox, phpIPAM, PowerDNS, BlueCat, NetBox" },
   ];
 
   return (
@@ -702,6 +1069,7 @@ export default function DDI() {
             {tab === "dns" && <DnsTab />}
             {tab === "dhcp" && <DhcpTab />}
             {tab === "ipam" && <IpamTab />}
+            {tab === "api" && <DdiApiTab />}
           </motion.div>
         </AnimatePresence>
       </div>

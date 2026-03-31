@@ -154,3 +154,52 @@ export const ipSubnetsTable = pgTable("ddi_ip_subnets", {
 export const insertIpSubnetSchema = createInsertSchema(ipSubnetsTable).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertIpSubnet = z.infer<typeof insertIpSubnetSchema>;
 export type IpSubnet = typeof ipSubnetsTable.$inferSelect;
+
+// ─── DDI API Integrations ────────────────────────────────────────────────────
+
+export const ddiApiProviderEnum = pgEnum("ddi_api_provider", [
+  "infoblox", "phpipam", "powerdns", "bluecat", "netbox", "generic"
+]);
+
+export const ddiApiStatusEnum = pgEnum("ddi_api_status", [
+  "connected", "disconnected", "error", "untested"
+]);
+
+export const ddiApiConfigsTable = pgTable("ddi_api_configs", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  provider: ddiApiProviderEnum("provider").notNull().default("generic"),
+  baseUrl: text("base_url").notNull(),
+  apiKey: text("api_key"),
+  username: text("username"),
+  password: text("password"),
+  version: text("version"),
+  verifySsl: boolean("verify_ssl").notNull().default(true),
+  enabled: boolean("enabled").notNull().default(true),
+  status: ddiApiStatusEnum("status").notNull().default("untested"),
+  lastTestedAt: timestamp("last_tested_at"),
+  lastErrorMsg: text("last_error_msg"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertDdiApiConfigSchema = createInsertSchema(ddiApiConfigsTable).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertDdiApiConfig = z.infer<typeof insertDdiApiConfigSchema>;
+export type DdiApiConfig = typeof ddiApiConfigsTable.$inferSelect;
+
+export const ddiApiLogsTable = pgTable("ddi_api_logs", {
+  id: serial("id").primaryKey(),
+  configId: integer("config_id").notNull().references(() => ddiApiConfigsTable.id, { onDelete: "cascade" }),
+  method: text("method").notNull(),
+  endpoint: text("endpoint").notNull(),
+  statusCode: integer("status_code"),
+  responseTimeMs: integer("response_time_ms"),
+  requestBody: text("request_body"),
+  responseBody: text("response_body"),
+  error: text("error"),
+  executedBy: text("executed_by"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type DdiApiLog = typeof ddiApiLogsTable.$inferSelect;
