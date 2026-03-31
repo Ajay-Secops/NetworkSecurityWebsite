@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   Activity, Server, MessageSquare, Terminal, LogOut, Menu, X,
-  ShieldAlert, Zap, Users, Settings, Palette, ChevronDown, GitBranch, Database
+  ShieldAlert, Zap, Users, Settings, Palette, ChevronDown, GitBranch, Database,
+  BarChart3, Radio, FileText
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@workspace/replit-auth-web";
@@ -26,6 +27,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     { href: "/automation", icon: Zap, label: "Automation" },
     { href: "/workflows", icon: GitBranch, label: "Workflow Builder" },
     { href: "/ai-agent", icon: MessageSquare, label: "AI Operator" },
+    { href: "/analytics", icon: BarChart3, label: "Analytics" },
+    { href: "/log-forwarding", icon: Radio, label: "Log Forwarding" },
+    { href: "/reports", icon: FileText, label: "Reports" },
     { href: "/commands", icon: Terminal, label: "Command Logs" },
   ];
 

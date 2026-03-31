@@ -8,6 +8,9 @@ import usersRouter from "./users";
 import adminRouter from "./admin";
 import workflowsRouter from "./workflows";
 import ddiRouter from "./ddi";
+import analyticsRouter from "./analytics";
+import logForwardingRouter from "./logForwarding";
+import reportsRouter from "./reports";
 
 const router: IRouter = Router();
 
@@ -20,5 +23,8 @@ router.use(usersRouter);
 router.use(adminRouter);
 router.use(workflowsRouter);
 router.use(ddiRouter);
+router.use(analyticsRouter);
+router.use(logForwardingRouter);
+router.use(reportsRouter);
 
 export default router;

@@ -19,6 +19,9 @@ import UsersPermissions from "@/pages/UsersPermissions";
 import AdminSettings from "@/pages/AdminSettings";
 import WorkflowBuilder from "@/pages/WorkflowBuilder";
 import DDI from "@/pages/DDI";
+import Analytics from "@/pages/Analytics";
+import LogForwarding from "@/pages/LogForwarding";
+import Reports from "@/pages/Reports";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -73,6 +76,9 @@ function Router() {
       <Route path="/workflows" component={() => <ProtectedRoute component={WorkflowBuilder} />} />
       <Route path="/ai-agent" component={() => <ProtectedRoute component={AiChat} />} />
       <Route path="/ddi" component={() => <ProtectedRoute component={DDI} />} />
+      <Route path="/analytics" component={() => <ProtectedRoute component={Analytics} />} />
+      <Route path="/log-forwarding" component={() => <ProtectedRoute component={LogForwarding} />} />
+      <Route path="/reports" component={() => <ProtectedRoute component={Reports} />} />
       <Route path="/commands" component={() => <ProtectedRoute component={CommandHistory} />} />
       <Route path="/admin/users" component={() => <ProtectedRoute component={UsersPermissions} adminOnly />} />
       <Route path="/admin/settings" component={() => <ProtectedRoute component={AdminSettings} adminOnly />} />

@@ -5,3 +5,4 @@ export * from "./messages";
 export * from "./playbooks";
 export * from "./workflows";
 export * from "./ddi";
+export * from "./analytics";
